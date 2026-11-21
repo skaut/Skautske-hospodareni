@@ -24,6 +24,7 @@ use function array_keys;
 use function array_values;
 use function count;
 use function implode;
+use function ini_get;
 use function is_array;
 
 final class ChitScanControl extends BaseControl
@@ -80,7 +81,10 @@ final class ChitScanControl extends BaseControl
         $form = new BaseForm();
 
         $form->addHidden('chitId');
-        $form->addMultiUpload('scans', 'Další skeny')
+        $scans = $form->addMultiUpload('scans', 'Další skeny');
+        // Nette adds this rule with an English message; replace it with a Czech one.
+        $scans->getRules()->removeRule(BaseForm::MaxLength);
+        $scans->addRule(BaseForm::MaxLength, 'Najednou můžete nahrát nejvýše %d souborů.', (int) ini_get('max_file_uploads'))
             ->setRequired('Musíte vybrat alespoň jeden sken dokladu')
             ->addRule(
                 BaseForm::MIME_TYPE,
@@ -117,14 +121,21 @@ final class ChitScanControl extends BaseControl
         $uploads = $form->getValues(ArrayHash::class)->scans;
         $uploads = is_array($uploads) ? $uploads : [$uploads];
 
+        $files = [];
         foreach ($uploads as $upload) {
             if (! $upload instanceof FileUpload) {
                 throw new LogicException('Assertion failed.');
             }
             if (! $upload->isOk()) {
                 $form->addError('Vyskytla se chyba při nahrávání souboru');
-            }
 
+                return;
+            }
+            $files[] = $upload;
+        }
+
+        // Check every file first, so a failed upload does not leave the chit with only part of the selection.
+        foreach ($files as $upload) {
             $this->commandBus->handle(
                 new AddChitScan($this->cashbookId, (int) $chitId, $upload->getSanitizedName(), (string) $upload->getContents()),
             );
