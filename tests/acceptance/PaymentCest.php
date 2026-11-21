@@ -98,6 +98,23 @@ class PaymentCest extends PaymentAcceptanceCest
     }
 
     /** @group payment */
+    public function createButtonMainOpensTypeMenu(): void
+    {
+        $I = $this->I;
+
+        $I->wantTo('see the payment type choice when clicking the main create button');
+
+        $I->clickStable('[data-test="global-nav-payments"]');
+        $I->waitForElementVisible('[data-test="payments-page"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        $I->clickStable('[data-test="payment-nav-groups"]');
+        $I->waitForElementVisible('[data-test="payments-groups-page"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        $I->seeInCurrentUrl('/platby/skupiny');
+        $I->clickStable('[data-test="create-button-main"]');
+        $I->waitForElementVisible('[data-test="create-button-menu"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        $I->seeInCurrentUrl('/platby/skupiny');
+    }
+
+    /** @group payment */
     public function paymentGroupListUsesDataGridWithRowActions(): void
     {
         $I = $this->I;

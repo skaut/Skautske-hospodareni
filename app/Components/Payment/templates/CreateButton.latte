@@ -1,6 +1,7 @@
 <div class="{$css['wrap']}">
     <div class="{$css['group']}">
-        <a href="{$control->getParent()->link(':Payments:Group:newGroup')}" class="{$css['main']}" data-test="create-button-main">
+        <button type="button" class="{$css['main']}" data-test="create-button-main"
+                data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
             <i class="fi fi-rr-plus-small" aria-hidden="true"></i>
             {if $label === null}
                 <span>
@@ -10,7 +11,7 @@
             {else}
                 <span>{$label}</span>
             {/if}
-        </a>
+        </button>
         <button class="{$css['toggle']}" type="button" id="{$control->getUniqueId()}-toggle"
                 data-test="create-button-toggle"
                 data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
