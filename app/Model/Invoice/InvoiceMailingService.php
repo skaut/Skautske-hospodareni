@@ -140,20 +140,20 @@ final class InvoiceMailingService
         }
 
         try {
-            $part = $mail->addEmbeddedFile(
-                'qr-platba.png',
-                QrPaymentCode::buildPng(
-                    $bankAccount,
-                    (string) $invoice->getTotalAmount(),
-                    $invoice->getVariableSymbol()->toInt(),
-                    8,
-                    $invoice->getInvoiceNumber(),
-                ),
-                'image/png',
+            $png = QrPaymentCode::buildPng(
+                $bankAccount,
+                (string) $invoice->getTotalAmount(),
+                $invoice->getVariableSymbol()->toInt(),
+                8,
+                $invoice->getInvoiceNumber(),
             );
         } catch (InvalidBankAccount) {
             return null;
         }
+
+        $part = $mail->addEmbeddedFile('qr-platba.png', $png, 'image/png');
+        // Attachment too: clients that hide inline images still get the QR code.
+        $mail->addAttachment('qr-platba.png', $png, 'image/png');
 
         $contentId = $part->getHeader('Content-ID');
 

@@ -165,17 +165,16 @@ class MailingService
             throw new InvalidBankAccount('Bank account required for QR code.');
         }
 
-        $part = $mail->addEmbeddedFile(
-            'qr-platba.png',
-            QrPaymentCode::buildPng(
-                $bankAccountNumber,
-                MoneyFactory::toDecimal($payment->getAmount()),
-                $payment->getVariableSymbol(),
-                $payment->getConstantSymbol(),
-                $payment->getName(),
-            ),
-            'image/png',
+        $png = QrPaymentCode::buildPng(
+            $bankAccountNumber,
+            MoneyFactory::toDecimal($payment->getAmount()),
+            $payment->getVariableSymbol(),
+            $payment->getConstantSymbol(),
+            $payment->getName(),
         );
+        $part = $mail->addEmbeddedFile('qr-platba.png', $png, 'image/png');
+        // Attachment too: clients that hide inline images still get the QR code.
+        $mail->addAttachment('qr-platba.png', $png, 'image/png');
 
         $contentId = $part->getHeader('Content-ID');
 
