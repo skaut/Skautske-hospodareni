@@ -78,6 +78,7 @@
 .app-breadcrumbs .breadcrumb {
   margin-bottom: 0;
   font-size: 0.875rem;
+  align-items: center; // links are 44px touch targets, taller than the text: centre the steps
 }
 
 .app-breadcrumbs .breadcrumb-item.active {
