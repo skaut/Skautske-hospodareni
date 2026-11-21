@@ -138,9 +138,13 @@
     filter: brightness(0) invert(1);
   }
 
-  // The hero illustration has a white background; dim it so it reads as dark grey without losing detail.
-  .landing-hero-image {
-    filter: brightness(0.4) contrast(1.25);
+  // The hero illustration has a white background; the dark variant is generated from it (hskauting-dark.jpg).
+  .landing-hero-image--light {
+    display: none;
+  }
+
+  .landing-hero-image--dark {
+    display: block;
   }
 
   // Cashbook table. Only the tokens declared on .cashbook-table are redefined,
