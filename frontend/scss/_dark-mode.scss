@@ -138,6 +138,11 @@
     filter: brightness(0) invert(1);
   }
 
+  // The hero illustration has a white background; dim it so it reads as dark grey without losing detail.
+  .landing-hero-image {
+    filter: brightness(0.4) contrast(1.25);
+  }
+
   // Cashbook table. Only the tokens declared on .cashbook-table are redefined,
   // so the light palette above stays the single source for the layout rules.
   .cashbook-table {
