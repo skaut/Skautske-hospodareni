@@ -102,6 +102,12 @@ html[data-app-mode="standalone"] .page-heading > .card-body > h1 {
   flex-basis: 100%;
 }
 
+// The title takes a full row in the installed app, which pushed the help toggle onto a row of its own.
+// When the toggle is the only action, share the row with the title instead.
+html[data-app-mode="standalone"] .page-heading > .card-body > h1:has(~ .page-heading-help-actions) {
+  flex: 1 1 0;
+}
+
 html[data-app-mode="standalone"] .pwa-single-action {
   align-items: center;
   flex-direction: column;
