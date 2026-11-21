@@ -161,6 +161,31 @@ final class PaymentList extends BaseControl
 
         $grid->addColumnText('actions', 'Akce');
 
+        $grid->addFilterSelect('state', 'Stav', [
+            DataGrid::OPTION_ALL => 'Všechny',
+            State::PREPARING => 'Nezaplacena',
+            State::COMPLETED => 'Dokončena',
+            State::CANCELED => 'Zrušena',
+        ])->setCondition(function (DtoListDataSource $dataSource, ?string $state): void {
+            if ($state === null || $state === DataGrid::OPTION_ALL) {
+                return;
+            }
+
+            $dataSource->keepWhere(static fn (Payment $payment): bool => $payment->getState()->toString() === $state);
+        });
+
+        $grid->addFilterText('name', 'Název/účel')
+            ->setPlaceholder('Název, účel...')
+            ->setCondition(function (DtoListDataSource $dataSource, ?string $name): void {
+                $name = trim((string) $name);
+
+                if ($name === '') {
+                    return;
+                }
+
+                $dataSource->keepWhere(static fn (Payment $payment): bool => mb_stripos($payment->getName(), $name) !== false);
+            });
+
         $grid->setDataSource(new DtoListDataSource(
             $this->payments ?? $this->queryBus->handle(new PaymentListQuery($this->groupId)),
         ));
