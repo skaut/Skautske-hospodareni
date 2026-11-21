@@ -133,6 +133,11 @@
     color: #9fb2a7;
   }
 
+  // Front-page feature icons are one dark green PNG; invert them to stay visible on the dark badge.
+  .feature-icon > img {
+    filter: brightness(0) invert(1);
+  }
+
   // Cashbook table. Only the tokens declared on .cashbook-table are redefined,
   // so the light palette above stays the single source for the layout rules.
   .cashbook-table {
