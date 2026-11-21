@@ -15,6 +15,7 @@ use App\Model\Common\ScanNotFound;
 use App\Model\Common\Services\CommandBus;
 use App\Model\Common\Services\QueryBus;
 use App\Model\DTO\Cashbook\Chit;
+use App\MyValidators;
 use Component\Forms\BaseForm;
 use LogicException;
 use Nette\Http\FileUpload;
@@ -29,6 +30,9 @@ use function is_array;
 
 final class ChitScanControl extends BaseControl
 {
+    // Keep below post_max_size (docker/containers/php/ini/image.ini), or PHP drops the whole request without a message.
+    private const MAX_TOTAL_SIZE = 30 * 1024 * 1024;
+
     public function __construct(private CashbookId $cashbookId, private int $chitId, private bool $isEditable, private CommandBus $commandBus, private QueryBus $queryBus)
     {
     }
@@ -91,7 +95,8 @@ final class ChitScanControl extends BaseControl
                 'Neplatný formát skenu, povolené formáty jsou '.implode(', ', array_keys(IScanStorage::ALLOWED_MIME_TYPES)).'.',
                 array_values(IScanStorage::ALLOWED_MIME_TYPES),
             )
-            ->addRule(BaseForm::MAX_FILE_SIZE, 'Maximální povolená velikost souboru je 15 MB', BaseControl::MAX_FILE_SIZE_VALUE);
+            ->addRule(BaseForm::MAX_FILE_SIZE, 'Maximální povolená velikost souboru je 15 MB', BaseControl::MAX_FILE_SIZE_VALUE)
+            ->addRule([MyValidators::class, 'maxTotalFileSize'], 'Celková velikost souborů může být nejvýše 30 MB.', self::MAX_TOTAL_SIZE);
 
         $form->addSubmit('submit', 'Nahrát');
 

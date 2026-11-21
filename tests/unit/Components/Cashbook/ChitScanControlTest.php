@@ -12,9 +12,11 @@ use Codeception\Test\Unit;
 use Component\Forms\BaseForm;
 use Mockery;
 use Nette\Forms\Controls\HiddenField;
+use Nette\Forms\Controls\SubmitButton;
 use Nette\Forms\Controls\UploadControl;
 use Nette\Forms\Form;
 use Nette\Http\FileUpload;
+use Nette\InvalidStateException;
 use PHPUnit\Framework\AssertionFailedError;
 use ReflectionMethod;
 use ReflectionProperty;
@@ -24,6 +26,7 @@ use function codecept_data_dir;
 use function ini_get;
 use function sprintf;
 
+use const UPLOAD_ERR_OK;
 use const UPLOAD_ERR_PARTIAL;
 
 final class ChitScanControlTest extends Unit
@@ -61,6 +64,44 @@ final class ChitScanControlTest extends Unit
         (new ReflectionMethod($control, 'formSucceeded'))->invoke($control, $form);
 
         self::assertSame(['Vyskytla se chyba při nahrávání souboru'], $form->getOwnErrors());
+    }
+
+    public function testTotalSizeOver30MbIsNotSaved(): void
+    {
+        $commandBus = Mockery::mock(CommandBus::class);
+        $commandBus->shouldReceive('handle')->andThrow(new AssertionFailedError('Žádný sken se nesmí uložit, když je celková velikost nad 30 MB.'));
+        $scans = $this->submitScans($commandBus, 3)['scans'];
+
+        self::assertInstanceOf(UploadControl::class, $scans);
+        self::assertSame(['Celková velikost souborů může být nejvýše 30 MB.'], $scans->getErrors());
+    }
+
+    public function testTotalSizeUnder30MbIsSaved(): void
+    {
+        $commandBus = Mockery::mock(CommandBus::class);
+        $commandBus->shouldReceive('handle')->twice();
+        // Po uložení chce formulář zobrazit flash zprávu, k tomu potřebuje presenter, který test nemá.
+        $this->expectException(InvalidStateException::class);
+
+        $this->submitScans($commandBus, 2);
+    }
+
+    /** Odešle formulář s několika skeny po 11 MB, každý je pod limitem 15 MB na soubor. */
+    private function submitScans(CommandBus $commandBus, int $count): BaseForm
+    {
+        $form = $this->buildForm($this->buildControl($commandBus));
+        (new ReflectionProperty(Form::class, 'httpData'))->setValue($form, []);
+        // CSRF token potřebuje session z presenteru; tady se testují jen pravidla pro skeny.
+        $form->removeComponent($form[Form::ProtectorId]);
+        $scan = ['name' => 'scan.png', 'size' => 11 * 1024 * 1024, 'tmp_name' => codecept_data_dir().'roadworthy-scan-1.png', 'error' => UPLOAD_ERR_OK];
+        $this->setUploads($form, array_fill(0, $count, new FileUpload($scan)));
+        $submit = $form['submit'];
+        self::assertInstanceOf(SubmitButton::class, $submit);
+        $form->setSubmittedBy($submit);
+
+        $form->fireEvents();
+
+        return $form;
     }
 
     private function buildControl(CommandBus $commandBus): ChitScanControl

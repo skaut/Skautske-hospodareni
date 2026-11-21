@@ -57,4 +57,10 @@ netteFormsInstance.validators.AppMyValidators_hasSelectedAny = function (elem: H
         ).length !== 0;
     };
 
+// @ts-ignore
+netteFormsInstance.validators.AppMyValidators_maxTotalFileSize = function (elem: HTMLInputElement, arg: number, val: FileList)
+    {
+        return Array.from(val).reduce((total, file) => total + file.size, 0) <= arg;
+    };
+
 export default netteFormsInstance;
