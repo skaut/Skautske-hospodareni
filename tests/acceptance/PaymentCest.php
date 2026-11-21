@@ -116,6 +116,29 @@ class PaymentCest extends PaymentAcceptanceCest
     }
 
     /** @group payment */
+    public function createButtonKeepsTypeMenuOpenWhenSwitchingParts(): void
+    {
+        $I = $this->I;
+
+        $I->wantTo('keep the payment type menu open when clicking the other part of the create button');
+
+        $I->clickStable('[data-test="global-nav-payments"]');
+        $I->waitForElementVisible('[data-test="payments-page"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        $I->clickStable('[data-test="payment-nav-groups"]');
+        $I->waitForElementVisible('[data-test="payments-groups-page"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        $I->clickStable('[data-test="create-button-toggle"]');
+        $I->waitForElementVisible('[data-test="create-button-menu"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+
+        $I->clickStable('[data-test="create-button-main"]');
+        $I->seeElement('[data-test="create-button-menu"].show');
+        $I->seeElement('[data-test="create-button-main"][aria-expanded="true"]');
+
+        $I->clickStable('[data-test="create-button-toggle"]');
+        $I->seeElement('[data-test="create-button-menu"].show');
+        $I->seeElement('[data-test="create-button-toggle"][aria-expanded="true"]');
+    }
+
+    /** @group payment */
     public function paymentGroupListUsesDataGridWithRowActions(): void
     {
         $I = $this->I;
