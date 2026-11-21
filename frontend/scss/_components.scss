@@ -26,6 +26,15 @@
   &.text-bg-warning {
     color: var(--app-ink-on-light) !important;
   }
+
+  // White text on the brand green is 4.31:1 (below AA 4.5:1). Darken only the
+  // green badges; the shared brand colour stays for buttons and other UI.
+  &.bg-primary,
+  &.text-bg-primary,
+  &.bg-success,
+  &.text-bg-success {
+    background-color: #467f3f !important;
+  }
 }
 
 .btn-warning {
