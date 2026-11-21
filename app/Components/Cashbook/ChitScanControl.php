@@ -18,10 +18,13 @@ use App\Model\DTO\Cashbook\Chit;
 use Component\Forms\BaseForm;
 use LogicException;
 use Nette\Http\FileUpload;
+use Nette\Utils\ArrayHash;
 
 use function array_keys;
 use function array_values;
+use function count;
 use function implode;
+use function is_array;
 
 final class ChitScanControl extends BaseControl
 {
@@ -77,8 +80,8 @@ final class ChitScanControl extends BaseControl
         $form = new BaseForm();
 
         $form->addHidden('chitId');
-        $form->addUpload('scan', 'Další sken')
-            ->setRequired('Musíte vybrat sken dokladu')
+        $form->addMultiUpload('scans', 'Další skeny')
+            ->setRequired('Musíte vybrat alespoň jeden sken dokladu')
             ->addRule(
                 BaseForm::MIME_TYPE,
                 'Neplatný formát skenu, povolené formáty jsou '.implode(', ', array_keys(IScanStorage::ALLOWED_MIME_TYPES)).'.',
@@ -101,7 +104,7 @@ final class ChitScanControl extends BaseControl
 
     private function formSucceeded(BaseForm $form): void
     {
-        $chitId = $form->getValues(\Nette\Utils\ArrayHash::class)->chitId;
+        $chitId = $form->getValues(ArrayHash::class)->chitId;
         $chitId = $chitId !== null ? (int) $chitId : $chitId;
 
         if (! $this->isChitReadable()) {
@@ -111,20 +114,23 @@ final class ChitScanControl extends BaseControl
             return;
         }
 
-        $upload = $form->getValues(\Nette\Utils\ArrayHash::class)->scan;
+        $uploads = $form->getValues(ArrayHash::class)->scans;
+        $uploads = is_array($uploads) ? $uploads : [$uploads];
 
-        if (! $upload instanceof FileUpload) {
-            throw new LogicException('Assertion failed.');
+        foreach ($uploads as $upload) {
+            if (! $upload instanceof FileUpload) {
+                throw new LogicException('Assertion failed.');
+            }
+            if (! $upload->isOk()) {
+                $form->addError('Vyskytla se chyba při nahrávání souboru');
+            }
+
+            $this->commandBus->handle(
+                new AddChitScan($this->cashbookId, (int) $chitId, $upload->getSanitizedName(), (string) $upload->getContents()),
+            );
         }
-        if (! $upload->isOk()) {
-            $form->addError('Vyskytla se chyba při nahrávání souboru');
-        }
 
-        $this->commandBus->handle(
-            new AddChitScan($this->cashbookId, (int) $chitId, $upload->getSanitizedName(), (string) $upload->getContents()),
-        );
-
-        $this->getPresenter()->flashMessage('Sken byl nahrán', 'success');
+        $this->getPresenter()->flashMessage(count($uploads) === 1 ? 'Sken byl nahrán' : 'Skeny byly nahrány', 'success');
         $this->getPresenter()->redirect('this');
     }
 

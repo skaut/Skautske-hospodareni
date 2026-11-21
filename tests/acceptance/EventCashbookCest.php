@@ -13,8 +13,11 @@ use PHPUnit\Framework\Assert;
 use RuntimeException;
 use Throwable;
 
+use function base64_encode;
+use function codecept_data_dir;
 use function count;
 use function date;
+use function file_get_contents;
 use function json_encode;
 use function sprintf;
 use function time;
@@ -126,6 +129,7 @@ class EventCashbookCest extends BaseAcceptanceCest
         $I->amGoingTo('check chit and cashbook downloads');
 
         $chitId = (string) $I->grabValueFrom('input[name="chits-cash[]"]');
+        $this->uploadTwoChitScansAtOnce($chitId);
         $I->seePdfFileAction('chit-pdf-'.$chitId);
         $I->seePdfFileAction('cashbook-cash-pdf');
         $I->seeDownloadOnlyFileAction('cashbook-cash-excel');
@@ -159,6 +163,46 @@ class EventCashbookCest extends BaseAcceptanceCest
         $this->I->click($cashbookButton);
 
         $this->I->waitForText(self::NO_CHITS_MESSAGE, AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+    }
+
+    private function uploadTwoChitScansAtOnce(string $chitId): void
+    {
+        $I = $this->I;
+        $I->amGoingTo('upload two chit scans in one selection');
+
+        $modal = '#chitScanModal-'.$chitId;
+        $this->openChitScanModal($modal);
+
+        // Two files in one selection, as Ctrl-click gives; WebDriver attachFile takes only one path.
+        $files = [];
+        foreach (['roadworthy-scan-1.png', 'roadworthy-scan-2.png'] as $name) {
+            $files[] = ['name' => $name, 'type' => 'image/png', 'data' => base64_encode((string) file_get_contents(codecept_data_dir().$name))];
+        }
+        $I->executeJS(<<<'JS'
+            const input = document.querySelector(arguments[0]);
+            const transfer = new DataTransfer();
+            for (const file of arguments[1]) {
+                const bytes = Uint8Array.from(atob(file.data), c => c.charCodeAt(0));
+                transfer.items.add(new File([bytes], file.name, {type: file.type}));
+            }
+            input.files = transfer.files;
+JS, [$modal.' input[name="scans[]"]', $files]);
+        $I->clickStable($modal.' input[type="submit"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT, false);
+        $I->waitForText('Skeny byly nahrány', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+
+        $this->openChitScanModal($modal);
+        $I->seeNumberOfElements($modal.' [data-test="chit-scan-file"]', 2);
+
+        // Reload so the open modal does not cover the rest of the page.
+        $I->amOnPage($I->grabFromCurrentUrl());
+    }
+
+    private function openChitScanModal(string $modal): void
+    {
+        $opener = '[data-bs-target="'.$modal.'"]';
+        // The chit list button can sit under the fixed page footer on the test window, so click it in the DOM.
+        $this->I->executeJS('document.querySelector(arguments[0])?.click();', [$opener]);
+        $this->I->waitForElementVisible($modal, AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
     }
 
     private function createExpenseChit(): void
