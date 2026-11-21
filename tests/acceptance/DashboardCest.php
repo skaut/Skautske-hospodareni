@@ -88,7 +88,7 @@ class DashboardCest extends BaseAcceptanceCest
             $I->grabAttributeFrom('[data-test="dashboard-payment-actions"] [data-test="create-button-item-education"]', 'href'),
         );
 
-        $I->clickStable('[data-test="dashboard-payment-actions"] [data-test="create-button-main"]');
+        $I->clickStable('[data-test="dashboard-payment-actions"] [data-test="create-button-item-general"]');
         $I->waitForElementVisible('[data-test="payment-group-form-page"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
         $I->seeInCurrentUrl('/platby/skupiny/nova');
 

@@ -111,6 +111,7 @@ class PaymentCest extends PaymentAcceptanceCest
         $I->seeInCurrentUrl('/platby/skupiny');
         $I->clickStable('[data-test="create-button-main"]');
         $I->waitForElementVisible('[data-test="create-button-menu"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        $I->seeElement('[data-test="create-button-main"][aria-expanded="true"]');
         $I->seeInCurrentUrl('/platby/skupiny');
     }
 
