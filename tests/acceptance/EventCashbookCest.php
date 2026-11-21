@@ -252,7 +252,7 @@ class EventCashbookCest extends BaseAcceptanceCest
         $this->fillChitForm(new ChronosDate(), 'Enter uloží doklad', Operation::EXPENSE(), 'Potraviny', 'Testovací skaut', '10');
         $this->I->waitForStableLocatorVisible('input[name="items[0][price]"]');
         $this->I->executeJS('document.querySelector(\'input[name="items[0][price]"]\').focus();');
-        $this->I->pressKey('body', [WebDriverKeys::ENTER]); // keys go to the focused amount field
+        $this->I->pressKey('input[name="items[0][price]"]', WebDriverKeys::ENTER);
         $this->I->waitForText('Enter uloží doklad', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
         $this->I->dontSeeElement('input[name="items[1][purpose]"]');
     }
