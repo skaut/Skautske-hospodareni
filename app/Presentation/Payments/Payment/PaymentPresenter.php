@@ -74,20 +74,25 @@ use Skautis\Wsdl\PermissionException;
 use function array_filter;
 use function count;
 use function date;
+use function explode;
+use function in_array;
 use function sprintf;
+use function strtolower;
 use function substr;
 
 final class PaymentPresenter extends PaymentsBasePresenter
 {
-    /** Signals of dialogs and handlers that change payments; refused for a closed group. */
-    private const CLOSED_GROUP_SIGNALS = [
-        'paymentDialog-open',
-        'importDialog-open',
-        'splitPaymentDialog-open',
-        'paymentInfoEmailDialog-send',
-        'bulkEmailRecipientsDialog-open',
-        'generateVS',
+    /** Dialogs that change payments; every signal of theirs and of their forms is refused for a closed group. */
+    private const CLOSED_GROUP_COMPONENTS = [
+        'paymentDialog',
+        'importDialog',
+        'splitPaymentDialog',
+        'paymentInfoEmailDialog',
+        'bulkEmailRecipientsDialog',
     ];
+
+    /** Presenter signals that change payments, in lower case; refused for a closed group. */
+    private const CLOSED_GROUP_SIGNALS = ['generatevs'];
 
     #[Persistent]
     public int $id = 0;
@@ -166,7 +171,11 @@ final class PaymentPresenter extends PaymentsBasePresenter
      */
     private function isClosedGroupChange(): bool
     {
-        return in_array($this->getParameter(self::SIGNAL_KEY), self::CLOSED_GROUP_SIGNALS, true)
+        [$receiver, $signal] = $this->getSignal() ?? ['', ''];
+
+        // Component names are case-sensitive, but Nette finds handle<Signal>() methods case-insensitively.
+        return in_array(explode('-', $receiver)[0], self::CLOSED_GROUP_COMPONENTS, true)
+            || ($receiver === '' && in_array(strtolower($signal), self::CLOSED_GROUP_SIGNALS, true))
             || $this->getAction() === 'pairTransactionToPayment';
     }
 
