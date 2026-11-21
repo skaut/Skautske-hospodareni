@@ -79,6 +79,16 @@ use function substr;
 
 final class PaymentPresenter extends PaymentsBasePresenter
 {
+    /** Signals of dialogs and handlers that change payments; refused for a closed group. */
+    private const CLOSED_GROUP_SIGNALS = [
+        'paymentDialog-open',
+        'importDialog-open',
+        'splitPaymentDialog-open',
+        'paymentInfoEmailDialog-send',
+        'bulkEmailRecipientsDialog-open',
+        'generateVS',
+    ];
+
     #[Persistent]
     public int $id = 0;
 
@@ -143,6 +153,21 @@ final class PaymentPresenter extends PaymentsBasePresenter
 
         $this->group = $group;
         $this->isEditable = true;
+
+        if ($group->getState() !== PaymentGroupEntity::STATE_OPEN && $this->isClosedGroupChange()) {
+            $this->flashMessage(PaymentList::CLOSED_GROUP_MESSAGE, 'warning');
+            $this->redirect('default', ['id' => $group->getId()]);
+        }
+    }
+
+    /**
+     * Dialogs and actions that change payments are not rendered for a closed group (default.latte, PaymentList.grid.latte),
+     * so a request to them, for example from an old tab, is refused in startup().
+     */
+    private function isClosedGroupChange(): bool
+    {
+        return in_array($this->getParameter(self::SIGNAL_KEY), self::CLOSED_GROUP_SIGNALS, true)
+            || $this->getAction() === 'pairTransactionToPayment';
     }
 
     public function actionDefault(int $id): void
@@ -419,7 +444,7 @@ final class PaymentPresenter extends PaymentsBasePresenter
 
     protected function createComponentPaymentList(): PaymentList
     {
-        $paymentList = $this->paymentListFactory->create($this->id, $this->isEditable);
+        $paymentList = $this->paymentListFactory->create($this->id, $this->isEditable, $this->group->getState() === PaymentGroupEntity::STATE_OPEN);
         $paymentList->setPayments($this->payments);
         $paymentList->onChange[] = function (): void {
             $this->redrawPaymentAndBankAccountGrids();

@@ -1303,6 +1303,40 @@ JS);
         $I->seeNumberOfElements('//*[contains(text(), "Rozděleno z platby #'.$sourcePaymentId.'")]', 2);
     }
 
+    /** @group payment */
+    public function closedGroupDisablesPaymentChangesAndRefusesThem(): void
+    {
+        $I = $this->I;
+
+        $I->wantTo('see that payment changes are disabled in a closed group and refused when requested');
+
+        $groupId = $this->createSubtypePaymentGroup('event');
+        $paymentId = $I->haveInDatabase('pa_payment', [
+            'group_id' => $groupId,
+            'name' => 'Platba v uzavřené skupině',
+            'amount' => 25000,
+            'due_date' => ChronosDate::today()->addWeekdays(1)->format('Y-m-d'),
+            'variable_symbol' => '330010',
+            'constant_symbol' => null,
+            'note' => '',
+            'state' => 'preparing',
+        ]);
+
+        $I->amOnPage('/platby/skupiny/'.$groupId.'/platby');
+        $I->waitForElementVisible('[data-test="payment-group-detail-page"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        $I->clickStable('[data-test="payment-group-close"]');
+        $I->waitForElementVisible('[data-test="payment-group-open"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+
+        $I->seeElement('[data-test="payment-edit-action-'.$paymentId.'"][aria-disabled="true"]');
+        $I->seeElement('[data-test="payment-complete-action-'.$paymentId.'"][aria-disabled="true"]');
+        $I->dontSeeElement('a[data-test="payment-edit-action-'.$paymentId.'"]');
+        $I->dontSeeElement('a[data-test="payment-complete-action-'.$paymentId.'"]');
+
+        $I->amOnPage('/platby/skupiny/'.$groupId.'/platby?do=paymentDialog-open');
+        $I->waitForText('Skupina je uzavřená. Pro úpravy ji znovu otevřete.', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        $I->seeInDatabase('pa_payment', ['id' => $paymentId, 'state' => 'preparing']);
+    }
+
     private function haveBankAccount(string $name, string $source, ?string $token, string $number): int
     {
         return $this->I->haveInDatabase('pa_bank_account', [

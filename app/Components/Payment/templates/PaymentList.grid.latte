@@ -157,7 +157,16 @@
 
 {block col-actions}
     <div class="datagrid-row-actions">
-    {if !$item->isClosed() && $isEditable}
+    {if $isEditable && !$isGroupOpen && !$item->isClosed()}
+        {* Same row actions as below, disabled: the tooltip explains why the group blocks them. *}
+        <span class="d-inline-flex gap-2" tabindex="0" data-bs-toggle="tooltip" title="{$lockedHint}">
+            <span class="btn btn-sm btn-light disabled" aria-disabled="true" data-test="payment-edit-action-{$item->getId()}" title="Upravit platbu"><i class="fi fi-rr-edit" aria-hidden="true"></i></span>
+            <span n:if="!$item->getAmount()->isZero()" class="btn btn-sm btn-light disabled" aria-disabled="true" data-test="payment-split-action-{$item->getId()}" title="Rozdělit platbu"><i class="fi fi-rr-exchange" aria-hidden="true"></i></span>
+            <span class="btn btn-sm btn-light disabled" aria-disabled="true" data-test="payment-email-action-{$item->getId()}" title="Odeslat e-mail o platbě"><i class="fi fi-rr-envelope-open" aria-hidden="true"></i></span>
+            <span n:if="$isReminderSendActive" class="btn btn-sm btn-light disabled" aria-disabled="true" data-test="payment-reminder-action-{$item->getId()}" title="Odeslat upomínku"><i class="fi fi-rr-bell" aria-hidden="true"></i></span>
+            <span class="btn btn-sm btn-success disabled" aria-disabled="true" data-test="payment-complete-action-{$item->getId()}" title="Zaplaceno"><i class="fi fi-rr-check" aria-hidden="true"></i></span>
+        </span>
+    {elseif !$item->isClosed() && $isEditable}
         {var $hasEmailRecipient = !empty($item->getEmailRecipients())}
         {var $canSendEmail = $hasEmailSender && $hasEmailRecipient}
         {var $emailActionTitle = !$hasEmailSender
@@ -240,7 +249,7 @@
             </div>
     {else}&nbsp;{/if}
 
-    <a href="{$control->getParent()->link(cancel, $item->getId())}" n:if="$isEditable && ! $item->getState()->equalsValue('canceled')"
+    <a href="{$control->getParent()->link(cancel, $item->getId())}" n:if="$isGroupOpen && $isEditable && ! $item->getState()->equalsValue('canceled')"
        class="ajax btn btn-sm btn-danger"
        data-confirm="Opravdu chcete zrušit platbu?"
        title="Zrušit"><i class="fi fi-rr-cross-small" aria-hidden="true"></i></a>

@@ -33,6 +33,8 @@ use function usort;
 
 final class PaymentList extends BaseControl
 {
+    public const CLOSED_GROUP_MESSAGE = 'Skupina je uzavřená. Pro úpravy ji znovu otevřete.';
+
     /**
      * @method void                    onChange()
      * @var    array<callable(): void>
@@ -57,7 +59,7 @@ final class PaymentList extends BaseControl
         State::CANCELED,
     ];
 
-    public function __construct(private PaymentService $model, private PaymentEmailQueue $emailQueue, private int $groupId, private bool $isEditable, private QueryBus $queryBus, private GridFactory $gridFactory)
+    public function __construct(private PaymentService $model, private PaymentEmailQueue $emailQueue, private int $groupId, private bool $isEditable, private bool $isGroupOpen, private QueryBus $queryBus, private GridFactory $gridFactory)
     {
     }
 
@@ -84,6 +86,8 @@ final class PaymentList extends BaseControl
             __DIR__.'/templates/PaymentList.grid.latte',
             [
                 'isEditable' => $this->isEditable,
+                'isGroupOpen' => $this->isGroupOpen,
+                'lockedHint' => self::CLOSED_GROUP_MESSAGE,
                 'isReminderSendActive' => $email !== null && $email->isEnabled(),
                 'hasEmailSender' => $group?->getOAuthId() !== null,
                 'bankAccountId' => $group?->getBankAccountId(),
@@ -172,6 +176,10 @@ final class PaymentList extends BaseControl
 
     public function handleSend(int $pid): void
     {
+        if ($this->refuseClosedGroup()) {
+            return;
+        }
+
         $payment = $this->editablePaymentIds([$pid]) === [] ? null : $this->model->findPayment($pid);
 
         if ($payment === null) {
@@ -193,6 +201,10 @@ final class PaymentList extends BaseControl
 
     public function handleSendReminder(int $pid): void
     {
+        if ($this->refuseClosedGroup()) {
+            return;
+        }
+
         $payment = $this->editablePaymentIds([$pid]) === [] ? null : $this->model->findPayment($pid);
 
         if ($payment === null) {
@@ -232,12 +244,20 @@ final class PaymentList extends BaseControl
     /** @param array<int,int> $ids */
     public function requestPaymentInfoEmail(array $ids): void
     {
+        if ($this->refuseClosedGroup()) {
+            return;
+        }
+
         $this->onSendPaymentInfoRequested($this->editablePaymentIds($ids));
     }
 
     /** @param array<int,int> $ids */
     public function openBulkEmailRecipientsDialog(array $ids): void
     {
+        if ($this->refuseClosedGroup()) {
+            return;
+        }
+
         $this->onBulkEmailRecipientsEditRequested($this->editablePaymentIds($ids));
     }
 
@@ -248,6 +268,10 @@ final class PaymentList extends BaseControl
      */
     public function sendReminder(array $ids): void
     {
+        if ($this->refuseClosedGroup()) {
+            return;
+        }
+
         $type = EmailType::get(EmailType::PAYMENT_REMINDER);
         $dispatch = $this->emailQueue->send($this->groupId, $type, $this->editablePaymentIds($ids));
 
@@ -261,6 +285,10 @@ final class PaymentList extends BaseControl
     /** @param array<int,int> $ids */
     public function setPay(array $ids): void
     {
+        if ($this->refuseClosedGroup()) {
+            return;
+        }
+
         foreach ($this->editablePaymentIds($ids) as $id) {
             try {
                 $this->model->completePayment($id);
@@ -276,6 +304,10 @@ final class PaymentList extends BaseControl
     /** @param array<int,int> $ids */
     public function setCancel(array $ids): void
     {
+        if ($this->refuseClosedGroup()) {
+            return;
+        }
+
         foreach ($this->editablePaymentIds($ids) as $id) {
             try {
                 $this->model->cancelPayment($id);
@@ -310,6 +342,19 @@ final class PaymentList extends BaseControl
         );
 
         return array_values(array_intersect(array_map('intval', $ids), $groupPaymentIds));
+    }
+
+    /** Payments of a closed group stay unchanged; the user is told why instead of nothing happening. */
+    private function refuseClosedGroup(): bool
+    {
+        if ($this->isGroupOpen) {
+            return false;
+        }
+
+        $this->getPresenter()->flashMessage(self::CLOSED_GROUP_MESSAGE, 'warning');
+        $this->finishMutation();
+
+        return true;
     }
 
     private function finishMutation(): void
