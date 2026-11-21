@@ -4,5 +4,8 @@
 
 {block dialog-body}
     Tato akce je nevratná. Opravdu chcete smazat skupinu <strong>{$groupName}</strong>?
-    {control form}
+
+    <form n:name="form" class="inline-errors">
+        <input n:name="delete">
+    </form>
 {/block}
