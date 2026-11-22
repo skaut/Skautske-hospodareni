@@ -4,8 +4,12 @@
 
 {block dialog-body}
     Tato akce je nevratná. Opravdu chcete smazat skupinu <strong>{$groupName}</strong>?
+{/block}
 
-    <form n:name="form" class="inline-errors">
-        <input n:name="delete">
+{block dialog-footer}
+    <a n:href="close" class="btn btn-light ajax" data-bs-dismiss="modal">Storno</a>
+    <form n:name="form">
+        {* <button>, not <input>: ModalExtension clones only input submits into the footer. *}
+        <button n:name="delete" data-test="payment-group-remove-submit">Smazat</button>
     </form>
 {/block}
