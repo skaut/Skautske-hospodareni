@@ -174,7 +174,7 @@ final class PaymentList extends BaseControl
             $dataSource->keepWhere(static fn (Payment $payment): bool => $payment->getState()->toString() === $state);
         });
 
-        $grid->addFilterText('name', 'Název/účel')
+        $grid->addFilterText('search', 'Název/účel')
             ->setPlaceholder('Název, účel...')
             ->setCondition(function (DtoListDataSource $dataSource, ?string $name): void {
                 $name = trim((string) $name);
