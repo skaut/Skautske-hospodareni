@@ -104,8 +104,14 @@ html[data-app-mode="standalone"] .page-heading > .card-body > h1 {
 
 // The title takes a full row in the installed app, which pushed the help toggle onto a row of its own.
 // When the toggle is the only action, share the row with the title instead.
+// The start padding mirrors the toggle and the gap on the other side, so the title stays centred on the card.
 html[data-app-mode="standalone"] .page-heading > .card-body > h1:has(~ .page-heading-help-actions) {
   flex: 1 1 0;
+  padding-inline-start: calc(1.5rem + 1rem);
+
+  @media (max-width: 767.98px) {
+    padding-inline-start: calc(2.75rem + 1rem); // 44 px touch target, see _utilities.scss
+  }
 }
 
 html[data-app-mode="standalone"] .pwa-single-action {
