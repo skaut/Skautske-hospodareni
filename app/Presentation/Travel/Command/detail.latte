@@ -71,9 +71,9 @@
                 <div class="card-body">
                     <strong>Prostředek</strong>
                     <ul class="list-group list-group-flush mt-3">
-                        <li class="list-group-item">
-                            <div class="fw-bold">Typ</div>
-                            {foreach $command->transportTypes as $t} {$t->getLabel()}{if ! $iterator->isLast()}, {/if} {/foreach}
+                        <li class="list-group-item d-flex">
+                            <div class="fw-bold me-auto">Typ</div>
+                            <div class="text-end">{foreach $command->transportTypes as $t}{$t->getLabel()}{if ! $iterator->isLast()}, {/if}{/foreach}</div>
                         </li>
                         {if $vehicle !== null}
                         <li class="list-group-item d-flex">
