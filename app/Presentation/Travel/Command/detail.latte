@@ -37,7 +37,7 @@
     </div>
 
     <div class="row g-4 mb-4">
-        <div class="col-md-4">
+        <div class="col-md">
             <div class="card h-100">
                 <div class="card-body">
                     <strong>Příkaz</strong>
@@ -66,14 +66,14 @@
                 </div>
             </div>
         </div>
-        <div class="col-md-4">
+        <div class="col-md">
             <div class="card h-100">
                 <div class="card-body">
                     <strong>Prostředek</strong>
                     <ul class="list-group list-group-flush mt-3">
-                        <li class="list-group-item">
-                            <div class="fw-bold">Typ</div>
-                            {foreach $command->transportTypes as $t} {$t->getLabel()}{if ! $iterator->isLast()}, {/if} {/foreach}
+                        <li class="list-group-item d-flex">
+                            <div class="fw-bold me-auto">Typ</div>
+                            <div class="text-end">{foreach $command->transportTypes as $t}{$t->getLabel()}{if ! $iterator->isLast()}, {/if}{/foreach}</div>
                         </li>
                         {if $vehicle !== null}
                         <li class="list-group-item d-flex">
@@ -104,7 +104,7 @@
                 </div>
             </div>
         </div>
-        <div n:if="$command->passenger->contractId !== NULL" class="col-md-4">
+        <div n:if="$command->passenger->contractId !== NULL" class="col-md">
             <div class="card h-100">
                 <div class="card-body">
                     <strong>Cestující</strong>
