@@ -260,6 +260,7 @@ class EventCashbookCest extends BaseAcceptanceCest
 
     private function cancelEvent(): void
     {
+        $this->checkEventActionsStayInRow();
         $this->I->amGoingTo('cancel the event');
         $this->cleanupEvent($this->I);
     }
@@ -375,6 +376,28 @@ class EventCashbookCest extends BaseAcceptanceCest
         } catch (Throwable $e) {
             $I->comment(sprintf('Cleanup of event "%s" failed: %s', $this->eventName, $e->getMessage()));
         }
+    }
+
+    /**
+     * The narrow event grid fits beside the help panel, so its actions stay in the row (#3400).
+     * From 1200 px the grid keeps its widest layout beside the help panel (762 px, the row needs about 750 px).
+     * Below about 1160 px the actions stack by design (owner decision on #3400).
+     */
+    private function checkEventActionsStayInRow(): void
+    {
+        $I = $this->I;
+        $I->resizeWindow(1200, 900);
+        $this->openEventList($I);
+        $I->waitForText($this->eventName, AcceptanceTester::ELEMENT_LOAD_TIMEOUT, self::EVENTS_LIST_SELECTOR);
+
+        $actionInRow = $I->executeJS(
+            'const row = [...document.querySelectorAll(".datagrid-data-row")]'
+            .'.find(r => r.textContent.includes('.json_encode($this->eventName).'));'
+            .' const action = row?.querySelector(\'[data-test="event-cancel-action"]\');'
+            .' return action !== null && action !== undefined && action.getBoundingClientRect().width > 0;',
+        );
+
+        Assert::assertTrue($actionInRow, 'Tlačítka v seznamu akcí se mají vejít do řádku tabulky.');
     }
 
     private function openEventList(AcceptanceTester $I): void
