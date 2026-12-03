@@ -72,6 +72,20 @@ final class Bootstrap5FormRendererTest extends Unit
         self::assertStringContainsString('Musíte vyplnit jméno.', $html);
     }
 
+    public function testInvalidUploadGetsIsInvalidClassAndFeedback(): void
+    {
+        $form = $this->createForm();
+        $form->addMultiUpload('scans', 'Skeny')->addError('Celková velikost souborů může být nejvýše 30 MB.');
+
+        $html = $form->__toString();
+
+        // Bootstrap zobrazí .invalid-feedback jen za polem s .is-invalid.
+        self::assertMatchesRegularExpression(
+            '~<input type="file"[^>]*class="form-control-file is-invalid"[^>]*>\\s*<div class="invalid-feedback">Celková velikost souborů může být nejvýše 30 MB.</div>~',
+            $html,
+        );
+    }
+
     public function testCheckboxErrorsUseBlockFeedbackAndDoNotLeakToOtherControls(): void
     {
         $form = $this->createForm();

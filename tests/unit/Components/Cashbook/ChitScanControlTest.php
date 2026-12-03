@@ -15,8 +15,10 @@ use Nette\Forms\Controls\HiddenField;
 use Nette\Forms\Controls\SubmitButton;
 use Nette\Forms\Controls\UploadControl;
 use Nette\Forms\Form;
+use Nette\Forms\Helpers;
 use Nette\Http\FileUpload;
 use Nette\InvalidStateException;
+use Nette\Utils\Arrays;
 use PHPUnit\Framework\AssertionFailedError;
 use ReflectionMethod;
 use ReflectionProperty;
@@ -84,6 +86,29 @@ final class ChitScanControlTest extends Unit
         $this->expectException(InvalidStateException::class);
 
         $this->submitScans($commandBus, 2);
+    }
+
+    public function testRequestOverPostMaxSizeShowsCzechMessageAtScansAndIsNotSaved(): void
+    {
+        $commandBus = Mockery::mock(CommandBus::class);
+        $commandBus->shouldReceive('handle')->andThrow(new AssertionFailedError('Nad post_max_size se nesmí nic uložit.'));
+        $form = $this->buildForm($this->buildControl($commandBus));
+        // Nad post_max_size PHP zahodí celé tělo požadavku: formulář dostane prázdná data bez tlačítka a CSRF tokenu.
+        (new ReflectionProperty(Form::class, 'httpData'))->setValue($form, []);
+        (new ReflectionProperty(Form::class, 'submittedBy'))->setValue($form, true);
+        $_SERVER['CONTENT_LENGTH'] = (string) (Helpers::iniGetSize('post_max_size') + 1);
+
+        try {
+            Arrays::invoke($form->onAnchor, $form);
+            $form->fireEvents();
+        } finally {
+            unset($_SERVER['CONTENT_LENGTH']);
+        }
+
+        $scans = $form['scans'];
+        self::assertInstanceOf(UploadControl::class, $scans);
+        self::assertSame(['Celková velikost souborů může být nejvýše 30 MB.'], $scans->getErrors());
+        self::assertSame(['Celková velikost souborů může být nejvýše 30 MB.'], $form->getErrors(), 'žádná další (anglická nebo CSRF) hláška');
     }
 
     /** Odešle formulář s několika skeny po 11 MB, každý je pod limitem 15 MB na soubor. */

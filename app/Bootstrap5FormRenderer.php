@@ -149,6 +149,10 @@ class Bootstrap5FormRenderer extends DefaultFormRenderer
             $controlPrototype->appendAttribute('class', 'form-check-input');
         } elseif ($control instanceof Nette\Forms\Controls\UploadControl) {
             $controlPrototype->appendAttribute('class', 'form-control-file');
+
+            if ($control->hasErrors()) {
+                $controlPrototype->appendAttribute('class', 'is-invalid');
+            }
         } elseif ($control instanceof Nette\Forms\Controls\SelectBox) {
             $controlPrototype->appendAttribute('class', 'form-select');
         } else {

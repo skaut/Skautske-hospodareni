@@ -18,12 +18,16 @@ use App\Model\DTO\Cashbook\Chit;
 use App\MyValidators;
 use Component\Forms\BaseForm;
 use LogicException;
+use Nette\Forms\Helpers;
 use Nette\Http\FileUpload;
 use Nette\Utils\ArrayHash;
 
 use function array_keys;
 use function array_values;
 use function count;
+use function feof;
+use function fopen;
+use function fread;
 use function implode;
 use function ini_get;
 use function is_array;
@@ -32,6 +36,7 @@ final class ChitScanControl extends BaseControl
 {
     // Keep below post_max_size (docker/containers/php/ini/image.ini), or PHP drops the whole request without a message.
     private const MAX_TOTAL_SIZE = 30 * 1024 * 1024;
+    private const MAX_TOTAL_SIZE_MESSAGE = 'Celková velikost souborů může být nejvýše 30 MB.';
 
     public function __construct(private CashbookId $cashbookId, private int $chitId, private bool $isEditable, private CommandBus $commandBus, private QueryBus $queryBus)
     {
@@ -41,7 +46,9 @@ final class ChitScanControl extends BaseControl
     {
         $template = $this->template;
         $template->setFile(__DIR__.'/templates/ChitScanControl.latte');
-        $this['uploadForm']->setDefaults(['chitId' => $this->chitId]);
+        // The signal in the URL survives a request above post_max_size, where PHP drops the whole body with its _do field.
+        $this['uploadForm']->setAction($this->link('uploadForm-submit!'))
+            ->setDefaults(['chitId' => $this->chitId]);
 
         $chit = $this->queryBus->handle(new ChitQuery($this->cashbookId, $this->chitId));
         if (! $chit instanceof Chit) {
@@ -62,22 +69,16 @@ final class ChitScanControl extends BaseControl
     public function handleRemove(string $path): void
     {
         if (! $this->isChitEditable()) {
-            $this->getPresenter()->flashMessage('U pokladního dokladu nyní nelze odebírat naskenované doklady!', 'danger');
-
-            return;
-        }
-
-        try {
-            $this->commandBus->handle(new RemoveChitScan($this->cashbookId, $this->chitId, FilePath::fromString($path)));
-            $this->getPresenter()->flashMessage('Sken byl odebrán', 'success');
-        } catch (ScanNotFound) {
-        }
-
-        if ($this->getPresenter()->isAjax()) {
-            $this->redrawControl();
+            $this->flashMessage('U pokladního dokladu nyní nelze odebírat naskenované doklady!', 'danger');
         } else {
-            $this->getPresenter()->redirect('this');
+            try {
+                $this->commandBus->handle(new RemoveChitScan($this->cashbookId, $this->chitId, FilePath::fromString($path)));
+                $this->flashMessage('Sken byl odebrán', 'success');
+            } catch (ScanNotFound) {
+            }
         }
+
+        $this->redrawDialog();
     }
 
     protected function createComponentUploadForm(): BaseForm
@@ -96,9 +97,24 @@ final class ChitScanControl extends BaseControl
                 array_values(IScanStorage::ALLOWED_MIME_TYPES),
             )
             ->addRule(BaseForm::MAX_FILE_SIZE, 'Maximální povolená velikost souboru je 15 MB', BaseControl::MAX_FILE_SIZE_VALUE)
-            ->addRule([MyValidators::class, 'maxTotalFileSize'], 'Celková velikost souborů může být nejvýše 30 MB.', self::MAX_TOTAL_SIZE);
+            ->addRule([MyValidators::class, 'maxTotalFileSize'], self::MAX_TOTAL_SIZE_MESSAGE, self::MAX_TOTAL_SIZE);
 
         $form->addSubmit('submit', 'Nahrát');
+        $form->getElementPrototype()->addClass('ajax inline-errors');
+
+        $form->onAnchor[] = function (BaseForm $form) use ($scans): void {
+            if (! $form->isSubmitted() || (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) <= Helpers::iniGetSize('post_max_size')) {
+                return;
+            }
+
+            // PHP dropped the body; read it anyway, or PHP-FPM behind nginx stalls the response until a timeout.
+            $input = fopen('php://input', 'rb');
+            while ($input !== false && ! feof($input) && fread($input, 1024 * 1024) !== false) {
+            }
+
+            // An error before validation skips the other rules, which would only report the missing files and CSRF token.
+            $scans->addError(self::MAX_TOTAL_SIZE_MESSAGE);
+        };
 
         $form->onSuccess[] = function (BaseForm $form): void {
             $this->formSucceeded($form);
@@ -146,8 +162,19 @@ final class ChitScanControl extends BaseControl
             );
         }
 
-        $this->getPresenter()->flashMessage(count($uploads) === 1 ? 'Sken byl nahrán' : 'Skeny byly nahrány', 'success');
-        $this->getPresenter()->redirect('this');
+        $this->flashMessage(count($uploads) === 1 ? 'Sken byl nahrán' : 'Skeny byly nahrány', 'success');
+        $this->redrawDialog();
+    }
+
+    /** Over AJAX the open dialog and its scan list refresh in place; without JS the page reloads. */
+    private function redrawDialog(): void
+    {
+        if (! $this->getPresenter()->isAjax()) {
+            $this->redirect('this');
+        }
+
+        $this->redrawControl();
+        $this->getPresenter()->redrawControl('flash');
     }
 
     private function isChitEditable(): bool
