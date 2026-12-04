@@ -99,8 +99,10 @@ final class ChitScanControl extends BaseControl
             ->addRule(BaseForm::MAX_FILE_SIZE, 'Maximální povolená velikost souboru je 15 MB', BaseControl::MAX_FILE_SIZE_VALUE)
             ->addRule([MyValidators::class, 'maxTotalFileSize'], self::MAX_TOTAL_SIZE_MESSAGE, self::MAX_TOTAL_SIZE);
 
-        $form->addSubmit('submit', 'Nahrát')
+        $submit = $form->addSubmit('submit', 'Nahrát')
             ->setHtmlAttribute('data-busy-text', 'Nahrávám…');
+        // A <button> can hold the loading spinner next to its text; an <input> cannot.
+        $submit->getControlPrototype()->setName('button');
         $form->getElementPrototype()->addClass('ajax inline-errors');
 
         $form->onAnchor[] = function (BaseForm $form) use ($scans): void {

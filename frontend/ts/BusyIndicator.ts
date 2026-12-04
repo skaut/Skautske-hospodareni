@@ -159,23 +159,20 @@ export class BusyIndicator implements Extension {
 
     /** Returns a callback that puts the original label back. */
     private static showBusyLabel(label: HTMLElement, text: string): () => void {
+        // Submit inputs have no content, only a value.
+        if (label instanceof HTMLInputElement) {
+            const value = label.value;
+            label.value = text;
+
+            return () => {
+                label.value = value;
+            };
+        }
+
         const iconOnly = label.textContent?.trim() === '';
         const spinner = document.createElement('span');
         spinner.className = iconOnly ? 'spinner-border spinner-border-sm' : 'spinner-border spinner-border-sm me-1';
         spinner.setAttribute('aria-hidden', 'true');
-
-        // Submit inputs have no content, only a value, so the spinner goes in front of them.
-        if (label instanceof HTMLInputElement) {
-            const value = label.value;
-            label.value = text;
-            spinner.className = 'spinner-border spinner-border-sm me-2 align-middle';
-            label.before(spinner);
-
-            return () => {
-                label.value = value;
-                spinner.remove();
-            };
-        }
 
         const content = document.createElement('span');
         content.textContent = text;

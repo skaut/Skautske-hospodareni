@@ -177,8 +177,8 @@ class EventCashbookCest extends BaseAcceptanceCest
 
         $this->selectScans($modal, ['roadworthy-scan-1.png', 'roadworthy-scan-2.png']);
         $this->holdNextRequest();
-        $I->clickStable($modal.' input[type="submit"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT, false);
-        $this->seeScanDialogBusy($modal, $modal.' form .spinner-border');
+        $I->clickStable($modal.' button[type="submit"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT, false);
+        $this->seeScanDialogBusy($modal, $modal.' button[type="submit"] .spinner-border');
         $this->releaseHeldRequest();
         $I->waitForText('Skeny byly nahrány', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
         $I->waitForElementVisible($modal, AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
@@ -258,9 +258,9 @@ JS, [$modal.' input[name="scans[]"]', $files]);
                 transfer.items.add(new File([bytes], 'scan-' + index + '.png', {type: 'image/png'}));
             });
             input.files = transfer.files;
-            document.querySelector(arguments[0] + ' input[type="submit"]').setAttribute('formnovalidate', '');
+            document.querySelector(arguments[0] + ' button[type="submit"]').setAttribute('formnovalidate', '');
 JS, [$modal, $png, $sizesInMb]);
-        $this->I->clickStable($modal.' input[type="submit"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT, false);
+        $this->I->clickStable($modal.' button[type="submit"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT, false);
     }
 
     /** Holds the next AJAX request until releaseHeldRequest(), so the loading state can be checked. */
@@ -287,7 +287,7 @@ JS);
         $I = $this->I;
         $I->waitForElement($spinner, AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
         $I->seeElement($modal.' .modal-body[aria-busy="true"]');
-        $I->seeElement($modal.' input[type="submit"][disabled]');
+        $I->seeElement($modal.' button[type="submit"][disabled]');
         $I->dontSeeElement($modal.' a[aria-label="Smazat soubor"]:not(.disabled)');
         $I->makeScreenshot('chit-scans-busy');
     }
