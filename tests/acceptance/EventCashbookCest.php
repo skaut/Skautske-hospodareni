@@ -13,8 +13,11 @@ use PHPUnit\Framework\Assert;
 use RuntimeException;
 use Throwable;
 
+use function base64_encode;
+use function codecept_data_dir;
 use function count;
 use function date;
+use function file_get_contents;
 use function json_encode;
 use function sprintf;
 use function time;
@@ -126,6 +129,7 @@ class EventCashbookCest extends BaseAcceptanceCest
         $I->amGoingTo('check chit and cashbook downloads');
 
         $chitId = (string) $I->grabValueFrom('input[name="chits-cash[]"]');
+        $this->uploadTwoChitScansAtOnce($chitId);
         $I->seePdfFileAction('chit-pdf-'.$chitId);
         $I->seePdfFileAction('cashbook-cash-pdf');
         $I->seeDownloadOnlyFileAction('cashbook-cash-excel');
@@ -159,6 +163,141 @@ class EventCashbookCest extends BaseAcceptanceCest
         $this->I->click($cashbookButton);
 
         $this->I->waitForText(self::NO_CHITS_MESSAGE, AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+    }
+
+    private function uploadTwoChitScansAtOnce(string $chitId): void
+    {
+        $I = $this->I;
+        $I->amGoingTo('upload two chit scans in one selection and delete one, both inside the open dialog');
+
+        $modal = '#chitScanModal-'.$chitId;
+        $this->openChitScanModal($modal);
+        // A full page load would drop this flag, so it proves the dialog worked in place.
+        $I->executeJS('window.chitScanNoReload = true;');
+
+        $this->selectScans($modal, ['roadworthy-scan-1.png', 'roadworthy-scan-2.png']);
+        $this->holdNextRequest();
+        $I->clickStable($modal.' button[type="submit"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT, false);
+        $this->seeScanDialogBusy($modal, $modal.' button[type="submit"] .spinner-border');
+        $this->releaseHeldRequest();
+        $I->waitForText('Skeny byly nahrány', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        $I->waitForElementVisible($modal, AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        $I->seeNumberOfElements($modal.' [data-test="chit-scan-file"]', 2);
+        $I->makeScreenshot('chit-scans-uploaded');
+
+        $I->disablePopups();
+        $this->holdNextRequest();
+        $I->click($modal.' [data-test="chit-scan-file"] a[aria-label="Smazat soubor"]');
+        $this->seeScanDialogBusy($modal, $modal.' a.disabled[aria-label="Smazat soubor"] .spinner-border');
+        $this->releaseHeldRequest();
+        $I->waitForText('Sken byl odebrán', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        $I->waitForElementVisible($modal, AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        $I->seeNumberOfElements($modal.' [data-test="chit-scan-file"]', 1);
+        $I->dontSeeElement('.tooltip');
+        $I->makeScreenshot('chit-scan-deleted');
+
+        // Cancelling the confirmation must not delete; the scan count is checked after the next requests.
+        $I->executeJS('window.confirm = () => false;');
+        $I->click($modal.' [data-test="chit-scan-file"] a[aria-label="Smazat soubor"]');
+
+        // The browser check blocks these sizes; skip it, as a modified browser could, to reach the server checks.
+        $this->submitScansOfSizes($modal, [11, 11, 9]);
+        $I->waitForText('Celková velikost souborů může být nejvýše 30 MB.', AcceptanceTester::ELEMENT_LOAD_TIMEOUT, $modal.' .invalid-feedback');
+        $I->seeElement($modal.' input[name="scans[]"].is-invalid');
+        $I->makeScreenshot('chit-scans-over-30mb');
+        // Above post_max_size PHP drops the whole request; the dialog still has to say why.
+        $this->submitScansOfSizes($modal, [11, 11, 11]);
+        $I->waitForText('Celková velikost souborů může být nejvýše 30 MB.', AcceptanceTester::ELEMENT_LOAD_TIMEOUT, $modal.' .invalid-feedback');
+        $I->seeElement($modal.' input[name="scans[]"].is-invalid');
+        $I->makeScreenshot('chit-scans-over-post-max-size');
+        $I->seeNumberOfElements($modal.' [data-test="chit-scan-file"]', 1);
+        Assert::assertTrue($I->executeJS('return window.chitScanNoReload === true;'), 'Naskenované přílohy se načetly s celou stránkou.');
+
+        // Reload so the open modal does not cover the rest of the page.
+        $I->amOnPage($I->grabFromCurrentUrl());
+    }
+
+    /**
+     * Puts several files into the scan input in one selection, as Ctrl-click gives; WebDriver attachFile takes only one path.
+     *
+     * @param list<string> $names
+     */
+    private function selectScans(string $modal, array $names): void
+    {
+        $files = [];
+        foreach ($names as $name) {
+            $files[] = ['name' => $name, 'type' => 'image/png', 'data' => base64_encode((string) file_get_contents(codecept_data_dir().$name))];
+        }
+        $this->I->executeJS(<<<'JS'
+            const input = document.querySelector(arguments[0]);
+            const transfer = new DataTransfer();
+            for (const file of arguments[1]) {
+                const bytes = Uint8Array.from(atob(file.data), c => c.charCodeAt(0));
+                transfer.items.add(new File([bytes], file.name, {type: file.type}));
+            }
+            input.files = transfer.files;
+JS, [$modal.' input[name="scans[]"]', $files]);
+    }
+
+    /**
+     * Submits PNG scans of the given sizes in MB without the browser check.
+     *
+     * @param list<int> $sizesInMb
+     */
+    private function submitScansOfSizes(string $modal, array $sizesInMb): void
+    {
+        $png = base64_encode((string) file_get_contents(codecept_data_dir().'roadworthy-scan-1.png'));
+        $this->I->executeJS(<<<'JS'
+            const input = document.querySelector(arguments[0] + ' input[name="scans[]"]');
+            const header = Uint8Array.from(atob(arguments[1]), c => c.charCodeAt(0));
+            const transfer = new DataTransfer();
+            arguments[2].forEach((megabytes, index) => {
+                // A real PNG start keeps the server MIME check passing; the zero padding only adds size.
+                const bytes = new Uint8Array(megabytes * 1024 * 1024);
+                bytes.set(header);
+                transfer.items.add(new File([bytes], 'scan-' + index + '.png', {type: 'image/png'}));
+            });
+            input.files = transfer.files;
+            document.querySelector(arguments[0] + ' button[type="submit"]').setAttribute('formnovalidate', '');
+JS, [$modal, $png, $sizesInMb]);
+        $this->I->clickStable($modal.' button[type="submit"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT, false);
+    }
+
+    /** Holds the next AJAX request until releaseHeldRequest(), so the loading state can be checked. */
+    private function holdNextRequest(): void
+    {
+        $this->I->executeJS(<<<'JS'
+            const fetch = window.fetch;
+            window.fetch = (...args) => new Promise((resolve) => {
+                window.fetch = fetch;
+                window.releaseHeldRequest = () => resolve(fetch(...args));
+            });
+JS);
+    }
+
+    private function releaseHeldRequest(): void
+    {
+        $this->I->waitForJS('return typeof window.releaseHeldRequest === "function";', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        $this->I->executeJS('const release = window.releaseHeldRequest; delete window.releaseHeldRequest; release();');
+    }
+
+    /** While a scan request runs, the clicked control shows a spinner and the dialog blocks a second submit or delete. */
+    private function seeScanDialogBusy(string $modal, string $spinner): void
+    {
+        $I = $this->I;
+        $I->waitForElement($spinner, AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        $I->seeElement($modal.' .modal-body[aria-busy="true"]');
+        $I->seeElement($modal.' button[type="submit"][disabled]');
+        $I->dontSeeElement($modal.' a[aria-label="Smazat soubor"]:not(.disabled)');
+        $I->makeScreenshot('chit-scans-busy');
+    }
+
+    private function openChitScanModal(string $modal): void
+    {
+        $opener = '[data-bs-target="'.$modal.'"]';
+        // The chit list button can sit under the fixed page footer on the test window, so click it in the DOM.
+        $this->I->executeJS('document.querySelector(arguments[0])?.click();', [$opener]);
+        $this->I->waitForElementVisible($modal, AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
     }
 
     private function createExpenseChit(): void

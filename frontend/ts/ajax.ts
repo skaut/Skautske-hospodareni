@@ -58,6 +58,13 @@ export default function (): void {
         initializeTaskQueueStatus(snippet, naja);
     }));
 
+    // A tooltip lives in <body>; dispose it with its element, or it stays on screen after the redraw.
+    naja.snippetHandler.addEventListener('beforeUpdate', event => {
+        event.detail.snippet.querySelectorAll<HTMLElement>('[data-bs-toggle="tooltip"]').forEach(element => {
+            Tooltip.getInstance(element)?.dispose();
+        });
+    });
+
     naja.registerExtension(new ModalExtension());
     naja.registerExtension(new DataGridExtension());
 
