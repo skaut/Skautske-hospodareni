@@ -13,6 +13,7 @@ use PHPUnit\Framework\Assert;
 use RuntimeException;
 use Throwable;
 
+use function array_slice;
 use function count;
 use function date;
 use function json_encode;
@@ -67,6 +68,141 @@ class EventCashbookCest extends BaseAcceptanceCest
         $this->checkRemoveSecondLineExpenseChit();
         $this->editImportedParticipantIncomeChit();
         $this->cancelEvent();
+    }
+
+    /**
+     * The person picker moves people between the lists in the browser and saves all changes at once with Uložit
+     * (#2327), also across units the user switches between without a page reload. Leaving the page with unsaved
+     * changes asks for confirmation.
+     */
+    public function moveParticipantsAndSaveThemAtOnce(): void
+    {
+        $I = $this->I;
+
+        $I->click('Akce');
+        $this->createEvent();
+        $I->click('Seznam účastníků');
+        $I->waitForElement('[data-test="event-participant-page"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+
+        $addButton = '[data-participant-picker-persons] button[data-participant-picker-add]';
+        $saveButton = '[data-test="participant-picker-save"]';
+        $I->waitForElementVisible($addButton, AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        $names = array_slice($I->grabMultiple($addButton, 'data-name'), 0, 3);
+        Assert::assertCount(3, $names, 'The person picker offers fewer than 3 people.');
+        $I->seeElement($saveButton.'[disabled]');
+        Assert::assertFalse($this->leaveWarningIsShown(), 'The page warns about leaving without any change.');
+
+        // A page load would drop the marker: moving people must not send any request.
+        $I->executeJs('window.participantPickerNoReload = true;');
+        foreach ($names as $name) {
+            $I->click(sprintf('%s[data-name="%s"]', $addButton, $name));
+            $I->waitForText($name, AcceptanceTester::ELEMENT_LOAD_TIMEOUT, '#participants-list');
+            $I->dontSeeElement(sprintf('%s[data-name="%s"]', $addButton, $name));
+        }
+
+        // Moving the third person back undoes the change.
+        $I->click(sprintf('#participants-list button[data-participant-pending-undo][data-name="%s"]', $names[2]));
+        $I->waitForElementVisible(sprintf('%s[data-name="%s"]', $addButton, $names[2]), AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        $I->dontSee($names[2], '#participants-list');
+        Assert::assertTrue($I->executeJs('return window.participantPickerNoReload === true;'), 'Moving people reloaded the page.');
+        Assert::assertTrue($this->leaveWarningIsShown(), 'The page does not warn about leaving with unsaved changes.');
+
+        // Switching to a subunit loads only the picker; the moved people stay moved and one more is added from there.
+        $unitToggle = '[data-participant-picker] .dropdown-toggle';
+        $unitName = trim($I->grabTextFrom($unitToggle));
+        $I->executeJs('document.querySelector("[data-participant-picker-unit] .fi-rr-arrow-right").closest("a").click();');
+        $I->waitForJS(
+            'return document.querySelector('.json_encode($unitToggle).').textContent.trim() !== '.json_encode($unitName)
+            .' && document.querySelector("[data-participant-picker][data-busy-active]") === null;',
+            AcceptanceTester::ELEMENT_LOAD_TIMEOUT,
+        );
+        $I->see($names[0], '#participants-list');
+        $I->see($names[1], '#participants-list');
+        $I->dontSeeElement(sprintf('%s[data-name="%s"]', $addButton, $names[0]));
+        $subunitName = (string) $I->executeJs(
+            'return [...document.querySelectorAll('.json_encode($addButton).')].find(button => button.closest("tr").hidden === false)?.dataset.name ?? "";',
+        );
+        Assert::assertNotSame('', $subunitName, 'The subunit offers nobody to add.');
+        $I->click(sprintf('%s[data-name="%s"]', $addButton, $subunitName));
+        $I->waitForText($subunitName, AcceptanceTester::ELEMENT_LOAD_TIMEOUT, '#participants-list');
+        Assert::assertTrue($I->executeJs('return window.participantPickerNoReload === true;'), 'Switching the unit reloaded the page.');
+
+        // Leaving with unsaved moves asks in the page, also in browsers that do not show the unload dialog.
+        $leaveMessage = 'Máte neuložené změny v seznamu účastníků.';
+        $I->click('Základní údaje', 'nav[aria-label="Navigace akce"]');
+        $I->seeInPopup($leaveMessage);
+        $I->cancelPopup();
+        $I->executeJs('history.back();');
+        $I->seeInPopup($leaveMessage);
+        $I->cancelPopup();
+        // Top menu links carry a tooltip toggle; they leave the page too.
+        $I->click('[data-test="global-nav-travel"]');
+        $I->seeInPopup($leaveMessage);
+        $I->cancelPopup();
+        $I->seeElement('[data-test="event-participant-page"]');
+        $I->see($subunitName, '#participants-list');
+        Assert::assertTrue($I->executeJs('return window.participantPickerNoReload === true;'), 'Cancelling the leave warning left the page.');
+
+        $I->click($saveButton);
+        $this->waitForSavedParticipants(3);
+        $I->see($names[0], '#participants-list');
+        $I->see($names[1], '#participants-list');
+        $I->see($subunitName, '#participants-list');
+        if ($subunitName !== $names[2]) {
+            $I->dontSee($names[2], '#participants-list');
+        }
+
+        // Removing a saved participant leaves them in the list as an unsaved removal with undo, like an unsaved add.
+        $otherPickerRows = '[data-participant-picker-persons] tr:not([data-person-id]):not([hidden]) [data-participant-picker-add]';
+        $removeLink = sprintf('#participants-list tr[data-pid] [data-participant-remove][data-name="%s"]', $names[0]);
+        $removedUndo = sprintf('#participants-list tr[data-pending-removed-id] [data-participant-pending-undo][data-name="%s"]', $names[0]);
+        $I->click($removeLink);
+        $I->waitForElementVisible($removedUndo, AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        $I->see('odebrání neuloženo', '#participants-list');
+        $I->dontSeeElement($removeLink);
+        // Undo is only on the right: the picker gets no row for the removed person.
+        $I->dontSeeElement(sprintf('[data-participant-picker-persons] [data-name="%s"]', $names[0]));
+        $I->dontSeeElement($otherPickerRows);
+        Assert::assertTrue($this->leaveWarningIsShown(), 'The page does not warn about leaving with an unsaved removal.');
+
+        // Undo makes them a saved participant again, with no unsaved change.
+        $I->click($removedUndo);
+        $I->waitForElementVisible($removeLink, AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        $I->dontSeeElement('#participants-list tr[data-pending-removed-id]');
+        Assert::assertSame('', $I->grabValueFrom('[data-participant-picker-save] input[name=remove]'));
+        Assert::assertFalse($this->leaveWarningIsShown(), 'The page warns about leaving after the removal was undone.');
+
+        // Removing again and saving removes them.
+        $I->click($removeLink);
+        $I->waitForElementVisible($removedUndo, AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        $I->click($saveButton);
+        $I->acceptPopup();
+        $this->waitForSavedParticipants(2);
+        $I->dontSee($names[0], '#participants-list');
+        $I->dontSeeElement($otherPickerRows);
+        $I->see($names[1], '#participants-list');
+    }
+
+    /** Waits for the page that the save reloads: it has no unsaved rows and exactly the expected saved participants. */
+    private function waitForSavedParticipants(int $count): void
+    {
+        $this->I->waitForJS(
+            'return document.querySelector("[data-participant-picker-save] input[name=add]")?.value === ""'
+            .' && document.querySelectorAll("#participants-list tr[data-pending-person-id], #participants-list tr[data-pending-removed-id], #participants-list tr[data-pid][hidden]").length === 0'
+            .' && document.querySelectorAll("#participants-list tr[data-pid]").length === '.$count.';',
+            AcceptanceTester::ELEMENT_LOAD_TIMEOUT,
+        );
+        $this->I->see('Změny v seznamu účastníků byly uloženy.');
+        Assert::assertFalse($this->leaveWarningIsShown(), 'The page still warns about leaving after saving.');
+    }
+
+    private function leaveWarningIsShown(): bool
+    {
+        return (bool) $this->I->executeJs(
+            'const event = new Event("beforeunload", {cancelable: true});'
+            .'window.dispatchEvent(event);'
+            .'return event.defaultPrevented;',
+        );
     }
 
     private function createEvent(): void

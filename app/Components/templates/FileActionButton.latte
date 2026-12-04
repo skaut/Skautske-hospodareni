@@ -46,6 +46,7 @@
            title => $compact ? $label,
            'aria-label' => $compact ? $label,
            'data-test' => $dataTest,
+           'data-file-download' => ! $isForm,
        ">
         <i class="fi fi-rr-download" aria-hidden="true"></i>
         {if ! $compact}{$label}{/if}

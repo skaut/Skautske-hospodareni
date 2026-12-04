@@ -10,6 +10,11 @@ export function initializeUnitMemberScopeToggles(root: ParentNode = document): v
         }
 
         toggle.dataset.unitMemberScopeToggleInitialized = '1';
+        // An ajax link loads the list itself when the click on the checkbox reaches it.
+        if (link.classList.contains('ajax')) {
+            return;
+        }
+
         toggle.addEventListener('change', () => {
             window.location.assign(link.href);
         });
