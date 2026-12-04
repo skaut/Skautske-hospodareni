@@ -176,14 +176,20 @@ class EventCashbookCest extends BaseAcceptanceCest
         $I->executeJS('window.chitScanNoReload = true;');
 
         $this->selectScans($modal, ['roadworthy-scan-1.png', 'roadworthy-scan-2.png']);
+        $this->holdNextRequest();
         $I->clickStable($modal.' input[type="submit"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT, false);
+        $this->seeScanDialogBusy($modal, $modal.' form .spinner-border');
+        $this->releaseHeldRequest();
         $I->waitForText('Skeny byly nahrány', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
         $I->waitForElementVisible($modal, AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
         $I->seeNumberOfElements($modal.' [data-test="chit-scan-file"]', 2);
         $I->makeScreenshot('chit-scans-uploaded');
 
         $I->disablePopups();
+        $this->holdNextRequest();
         $I->click($modal.' [data-test="chit-scan-file"] a[aria-label="Smazat soubor"]');
+        $this->seeScanDialogBusy($modal, $modal.' a.disabled[aria-label="Smazat soubor"] .spinner-border');
+        $this->releaseHeldRequest();
         $I->waitForText('Sken byl odebrán', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
         $I->waitForElementVisible($modal, AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
         $I->seeNumberOfElements($modal.' [data-test="chit-scan-file"]', 1);
@@ -255,6 +261,35 @@ JS, [$modal.' input[name="scans[]"]', $files]);
             document.querySelector(arguments[0] + ' input[type="submit"]').setAttribute('formnovalidate', '');
 JS, [$modal, $png, $sizesInMb]);
         $this->I->clickStable($modal.' input[type="submit"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT, false);
+    }
+
+    /** Holds the next AJAX request until releaseHeldRequest(), so the loading state can be checked. */
+    private function holdNextRequest(): void
+    {
+        $this->I->executeJS(<<<'JS'
+            const fetch = window.fetch;
+            window.fetch = (...args) => new Promise((resolve) => {
+                window.fetch = fetch;
+                window.releaseHeldRequest = () => resolve(fetch(...args));
+            });
+JS);
+    }
+
+    private function releaseHeldRequest(): void
+    {
+        $this->I->waitForJS('return typeof window.releaseHeldRequest === "function";', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        $this->I->executeJS('const release = window.releaseHeldRequest; delete window.releaseHeldRequest; release();');
+    }
+
+    /** While a scan request runs, the clicked control shows a spinner and the dialog blocks a second submit or delete. */
+    private function seeScanDialogBusy(string $modal, string $spinner): void
+    {
+        $I = $this->I;
+        $I->waitForElement($spinner, AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        $I->seeElement($modal.' .modal-body[aria-busy="true"]');
+        $I->seeElement($modal.' input[type="submit"][disabled]');
+        $I->dontSeeElement($modal.' a[aria-label="Smazat soubor"]:not(.disabled)');
+        $I->makeScreenshot('chit-scans-busy');
     }
 
     private function openChitScanModal(string $modal): void
