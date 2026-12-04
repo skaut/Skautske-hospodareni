@@ -133,6 +133,20 @@
     color: #9fb2a7;
   }
 
+  // Front-page feature icons are one dark green PNG; invert them to stay visible on the dark badge.
+  .feature-icon > img {
+    filter: brightness(0) invert(1);
+  }
+
+  // The hero illustration has a white background; the dark variant is generated from it (hskauting-dark.jpg).
+  .landing-hero-image--light {
+    display: none;
+  }
+
+  .landing-hero-image--dark {
+    display: block;
+  }
+
   // Cashbook table. Only the tokens declared on .cashbook-table are redefined,
   // so the light palette above stays the single source for the layout rules.
   .cashbook-table {
