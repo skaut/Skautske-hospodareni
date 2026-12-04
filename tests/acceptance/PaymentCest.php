@@ -176,6 +176,24 @@ class PaymentCest extends PaymentAcceptanceCest
     }
 
     /** @group payment */
+    public function paymentDialogTwoColumnRowsHaveSameGap(): void
+    {
+        $I = $this->I;
+
+        $this->createGeneralPaymentGroup('Skupina pro rozložení '.uniqid('', true));
+        $this->page->openPaymentDialog();
+
+        // Horizontal gap between the two fields of a row; input groups count as one field.
+        $gaps = $I->executeJS(
+            'const box = id => { const el = document.getElementById("frm-paymentDialog-form-" + id);'
+            .' return (el.closest(".input-group") ?? el).getBoundingClientRect(); };'
+            .'return [box("dueDate").left - box("amount").right, box("constantSymbol").left - box("variableSymbol").right];',
+        );
+        Assert::assertGreaterThan(0, $gaps[0]);
+        Assert::assertEqualsWithDelta($gaps[0], $gaps[1], 0.5);
+    }
+
+    /** @group payment */
     public function clonePaymentGroupCopiesOnlyValidatedSettings(): void
     {
         $I = $this->I;
