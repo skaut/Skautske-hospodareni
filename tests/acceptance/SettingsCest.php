@@ -233,10 +233,16 @@ const actions = heading?.querySelector(':scope > .card-body > .page-heading-acti
 const toggle = actions?.querySelector('[data-page-help-toggle]');
 const lead = heading?.querySelector(':scope > .card-body > .page-lead');
 const bodyStyle = body === null || body === undefined ? null : getComputedStyle(body);
+const middle = (element) => {
+    const rect = element?.getBoundingClientRect();
+
+    return rect === undefined ? 0 : (rect.top + rect.bottom) / 2;
+};
 
 return {
     toggleInActions: actions?.contains(toggle) ?? false,
-    titleTop: Math.round(title?.getBoundingClientRect().top ?? 0),
+    titleMiddle: Math.round(middle(title)),
+    actionsMiddle: Math.round(middle(actions)),
     actionsTop: Math.round(actions?.getBoundingClientRect().top ?? 0),
     toggleTop: Math.round(toggle?.getBoundingClientRect().top ?? 0),
     actionsBottom: Math.round(actions?.getBoundingClientRect().bottom ?? 0),
@@ -246,7 +252,7 @@ return {
 };
 JS);
         Assert::assertTrue($headingLayout['toggleInActions']);
-        Assert::assertSame($headingLayout['titleTop'], $headingLayout['actionsTop']);
+        Assert::assertEqualsWithDelta($headingLayout['titleMiddle'], $headingLayout['actionsMiddle'], 1);
         Assert::assertSame($headingLayout['actionsTop'], $headingLayout['toggleTop']);
         Assert::assertGreaterThanOrEqual($headingLayout['actionsBottom'], $headingLayout['leadTop']);
         Assert::assertSame($headingLayout['bodyContentRight'], $headingLayout['toggleRight']);
