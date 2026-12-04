@@ -18,8 +18,19 @@ use Component\Forms\BaseForm;
 use LogicException;
 use Nette\Application\Attributes\Persistent;
 
+use function array_diff;
+use function array_filter;
+use function array_intersect;
+use function array_map;
+use function array_unique;
+use function array_values;
+use function preg_split;
+
+use const PREG_SPLIT_NO_EMPTY;
+
 /**
  * @method void onSelect(int[] $personIds)
+ * @method void onRemove(int[] $participantIds)
  * @method void onNonMemberAdd(NonMemberParticipant $participant)
  */
 final class PersonPicker extends BaseControl
@@ -34,6 +45,9 @@ final class PersonPicker extends BaseControl
     public array $onSelect = [];
 
     /** @var callable[] */
+    public array $onRemove = [];
+
+    /** @var callable[] */
     public array $onNonMemberAdd = [];
 
     /** @param Participant[] $currentParticipants */
@@ -44,13 +58,14 @@ final class PersonPicker extends BaseControl
     ) {
     }
 
-    public function handleAdd(int $personId): void
+    /** Shows people of another unit; in ajax only the picker is redrawn, so unsaved moves stay in the browser. */
+    public function handleShowUnit(): void
     {
-        $this->onSelect([$personId]);
+        if (! $this->getPresenter()->isAjax()) {
+            $this->redirect('this');
+        }
 
-        $this->flashMessage('Účastník byl přidán', 'success');
-
-        $this->redirect('this');
+        $this->redrawControl('persons');
     }
 
     public function render(): void
@@ -65,6 +80,7 @@ final class PersonPicker extends BaseControl
         $this->template->setFile(__DIR__.'/templates/PersonPicker.latte');
         $this->template->setParameters([
             'directMemberOnly' => $this->directMemberOnly,
+            'members' => $this->unitMembers(),
             'unit' => $unit,
             'subunits' => $this->queryBus->handle(new SubunitListQuery(UnitId::fromInt($unitId))),
             'parentUnit' => $unit->getParentId() !== null
@@ -83,22 +99,47 @@ final class PersonPicker extends BaseControl
         return $this->userUnitId->toInt();
     }
 
-    protected function createComponentMassAddForm(): BaseForm
+    /**
+     * Uloží najednou všechny přesuny osob, které uživatel provedl v prohlížeči: přidání osob z jednotek
+     * a odebrání účastníků. Přidají se jen osoby, které ještě nejsou účastníky, a odeberou jen účastníci
+     * této akce, takže opakované odeslání téhož požadavku nic nezdvojí.
+     */
+    protected function createComponentSaveForm(): BaseForm
     {
         $form = new BaseForm();
+        $form->addHidden('add');
+        $form->addHidden('remove');
+        $form->addSubmit('send', 'Uložit');
 
-        $form->addCheckboxList('personIds', null, $this->getPotentialParticipants())
-            ->setRequired(true);
+        $form->onSuccess[] = function (BaseForm $form): void {
+            /** @var array{add: string, remove: string} $values */
+            $values = $form->getValues('array');
 
-        $form->addSubmit('send');
+            // People may come from several units the user switched between, so the IDs are not limited to the shown unit.
+            $currentPersonIds = array_map(fn (Participant $participant): int => $participant->getPersonId(), $this->currentParticipants);
+            $personIds = array_values(array_diff(array_unique(self::parseIds($values['add'])), $currentPersonIds));
+            $currentIds = array_map(fn (Participant $participant): int => $participant->getId(), $this->currentParticipants);
+            $participantIds = array_values(array_intersect(self::parseIds($values['remove']), $currentIds));
 
-        $form->onSuccess[] = function ($_x, array $values): void {
-            $this->onSelect($values['personIds']);
+            if ($participantIds !== []) {
+                $this->onRemove($participantIds);
+            }
 
+            if ($personIds !== []) {
+                $this->onSelect($personIds);
+            }
+
+            $this->flashMessage('Změny v seznamu účastníků byly uloženy.', 'success');
             $this->redirect('this');
         };
 
         return $form;
+    }
+
+    /** @return int[] */
+    private static function parseIds(string $ids): array
+    {
+        return array_filter(array_map(intval(...), preg_split('/,/', $ids, -1, PREG_SPLIT_NO_EMPTY) ?: []), fn (int $id): bool => $id > 0);
     }
 
     protected function createComponentNonMemberParticipantForm(): BaseForm
@@ -157,13 +198,28 @@ final class PersonPicker extends BaseControl
         return $form;
     }
 
-    /** @return array<int, string> */
-    private function getPotentialParticipants(): array
+    /**
+     * Members of the shown unit in the order of the list; a member who is already a participant carries the
+     * participant ID, so the browser can show them only while their removal is not saved.
+     *
+     * @return list<array{personId: int, name: string, participantId: int|null}>
+     */
+    private function unitMembers(): array
     {
-        $unitId = UnitId::fromInt($this->selectedUnitId());
+        $participantIds = [];
+        foreach ($this->currentParticipants as $participant) {
+            $participantIds[$participant->getPersonId()] = $participant->getId();
+        }
 
-        return $this->queryBus->handle(
-            new PotentialParticipantListQuery($unitId, $this->directMemberOnly, $this->currentParticipants),
+        $members = $this->queryBus->handle(
+            new PotentialParticipantListQuery(UnitId::fromInt($this->selectedUnitId()), $this->directMemberOnly, []),
         );
+
+        $rows = [];
+        foreach ($members as $personId => $name) {
+            $rows[] = ['personId' => $personId, 'name' => $name, 'participantId' => $participantIds[$personId] ?? null];
+        }
+
+        return $rows;
     }
 }

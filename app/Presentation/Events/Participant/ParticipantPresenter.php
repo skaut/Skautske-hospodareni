@@ -113,6 +113,14 @@ final class ParticipantPresenter extends BasePresenter
             }
         };
 
+        $picker->onRemove[] = function (array $participantIds): void {
+            if (! $this->isAllowParticipantDelete) {
+                $this->denyAccess('Nemáte právo mazat účastníky.');
+            }
+
+            $this->removeParticipants($participantIds);
+        };
+
         $picker->onNonMemberAdd[] = function (NonMemberParticipant $participant): void {
             $this->commandBus->handle(new CreateEventParticipant($this->event->getId(), $participant));
         };
@@ -148,11 +156,7 @@ final class ParticipantPresenter extends BasePresenter
             }
         };
 
-        $control->onRemove[] = function (array $participantIds): void {
-            foreach ($participantIds as $participantId) {
-                $this->commandBus->handle(new RemoveEventParticipant($participantId));
-            }
-        };
+        $control->onRemove[] = $this->removeParticipants(...);
 
         return $control;
     }
@@ -165,6 +169,14 @@ final class ParticipantPresenter extends BasePresenter
         } catch (PermissionException $ex) {
             $this->flashMessage('Nemáte oprávnění k záznamu osoby! ('.$ex->getMessage().')', 'danger');
             $this->redirect('default', ['aid' => $this->aid]);
+        }
+    }
+
+    /** @param int[] $participantIds */
+    private function removeParticipants(array $participantIds): void
+    {
+        foreach ($participantIds as $participantId) {
+            $this->commandBus->handle(new RemoveEventParticipant($participantId));
         }
     }
 

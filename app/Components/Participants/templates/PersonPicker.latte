@@ -1,13 +1,14 @@
     {snippet persons}
+    <section data-participant-picker data-busy-scope>
         <h2 class="mb-3">Osoby v jednotce</h2>
         <div class="d-flex align-items-start">
             <div>
                 <div class="btn-group">
-                    <a class="btn btn-light btn dropdown-toggle align-items-center" data-bs-toggle="dropdown" href="#" rel="tooltip" title="Jednotka, ze které se zobrazí seznam členů">
+                    <a class="btn btn-light btn dropdown-toggle align-items-center" data-bs-toggle="dropdown" href="#" rel="tooltip" title="Jednotka, ze které se zobrazí seznam členů" data-busy-label>
                         {$unit->getDisplayName()|truncate:20, ""}
                     </a>
                     <div class="dropdown-menu">
-                        <a n:href="this directMemberOnly => !$directMemberOnly" class="dropdown-item" data-unit-member-scope-toggle-link>
+                        <a n:href="showUnit! directMemberOnly => !$directMemberOnly" class="dropdown-item ajax" data-unit-member-scope-toggle-link data-participant-picker-unit data-busy-text="Načítám osoby…">
                             <span class="form-check-inline">
                                 <input type="checkbox" n:attr="[checked => !$directMemberOnly]" class="form-check-input"
                                        aria-label="Včetně podjednotek" data-unit-member-scope-toggle>
@@ -15,14 +16,14 @@
                             </span>
                         </a>
                         <div class="dropdown-divider"></div>
-                        <a n:if="$parentUnit !== null" n:href="this unitId => $parentUnit->getId()" class="dropdown-item">
+                        <a n:if="$parentUnit !== null" n:href="showUnit! unitId => $parentUnit->getId()" class="dropdown-item ajax" data-participant-picker-unit data-busy-text="Načítám osoby…">
                             <i class="fi fi-rr-arrow-up" aria-hidden="true"></i>
                             {$parentUnit->getDisplayName()}
                         </a>
                         <a class="dropdown-item active" href="#">
                             {$unit->getDisplayName()}
                         </a>
-                        <a n:foreach="$subunits as $subunit" n:href="this unitId => $subunit->getId()" class="dropdown-item">
+                        <a n:foreach="$subunits as $subunit" n:href="showUnit! unitId => $subunit->getId()" class="dropdown-item ajax" data-participant-picker-unit data-busy-text="Načítám osoby…">
 
                             <i class="fi fi-rr-arrow-right" aria-hidden="true"></i>
                             {$subunit->getDisplayName()}
@@ -33,56 +34,47 @@
                     {if $directMemberOnly}bez členů podjednotek{else}<strong>včetně členů podjednotek</strong>{/if}
                 </div>
             </div>
-            <a class="btn btn-primary btn ms-auto" href="#addParticipant" data-bs-toggle="modal">
-                <i class="fi fi-rr-plus" aria-hidden="true"></i>
-                Přidat nečlena
-            </a>
+            {form saveForm, class => 'ajax ms-auto', data-participant-picker-save => true, data-busy-scope => true, data-leave-message => 'Máte neuložené změny v seznamu účastníků. Pokud stránku opustíte, ztratíte je. Opravdu chcete odejít?'}
+                <input n:name="add">
+                <input n:name="remove">
+                <button n:name="send" class="btn btn-primary" type="submit" disabled data-test="participant-picker-save"
+                        data-busy-text="Ukládám…"
+                        data-confirm-remove="Odebraní účastníci přijdou i o zadané dny a částky. Opravdu chcete změny uložit?">
+                    <i class="fi fi-rr-disk" aria-hidden="true"></i>
+                    Uložit
+                </button>
+            {/form}
         </div>
-        {form massAddForm}
-            <div class="table-responsive">
-                <table class="table table-hover table-striped table-sm mt-2">
-                    <thead class="onlyWithUnitPersons">
+        <div class="table-responsive">
+            <table class="table table-hover table-striped table-sm mt-2">
+                <caption class="visually-hidden">Osoby, které můžete přidat mezi účastníky</caption>
+                <tbody data-participant-picker-persons>
                     <tr>
-                        <th class="text-center">
-                            <input type="checkbox" class="personPicker-person-all" data-dependent-checkboxes=".personPicker-person">
-                        </th>
-                        <th>
-                            <div data-visible-if-not-checked=".personPicker-person-all, .personPicker-person-input">
-                                Příjmení a jméno
-                            </div>
-                            <div data-visible-if-checked=".personPicker-person-all, .personPicker-person-input" class="text-end">
-                                <button n:name="send" class="btn btn-primary btn-sm" type="submit">
-                                    <i class="fi fi-rr-plus" aria-hidden="true"></i>
-                                    Přidat vybrané
-                                </button>
-                            </div>
-                        </th>
-                        <th></th>
+                        <td colspan="2">
+                            <a class="btn btn-light btn-sm" href="#addParticipant" data-bs-toggle="modal">
+                                <i class="fi fi-rr-user-add" aria-hidden="true"></i>
+                                Přidat nečlena
+                            </a>
+                        </td>
                     </tr>
-                    </thead>
-                    <tbody>
-                    {if count($form['personIds']->items) > 0}
-                        <tr n:foreach="$form['personIds']->items as $id => $name">
-                            <td class="personPicker-person text-center">
-                                <input n:name="personIds:$id" class="personPicker-person-input" id="personIds-{$id}">
-                            </td>
-                            <td><label n:name="personIds:$id">{$name}</label></td>
+                    {foreach $members as $member}
+                        <tr n:if="$member['participantId'] === null" data-person-id="{$member['personId']}">
+                            <td>{$member['name']}</td>
                             <td class="text-end">
-                                <a n:href="add! $id" class="btn btn-primary btn-sm" title="Přidat účastníka"
-                                   aria-label="Přidat účastníka {$name}"><i class="fi fi-rr-plus" aria-hidden="true"></i></a>
+                                <button type="button" class="btn btn-primary btn-sm" data-participant-picker-add data-name="{$member['name']}"
+                                        title="Přidat účastníka" aria-label="Přidat účastníka {$member['name']}">
+                                    <i class="fi fi-rr-plus" aria-hidden="true"></i>
+                                </button>
                             </td>
                         </tr>
-                    {else}
-                        <tr class="alert info no-unit-persons">
-                            <td colspan="3">
-                                <b>Nejsou žádné nevybrané osoby v jednotce.</b>
-                            </td>
-                        </tr>
-                    {/if}
-                    </tbody>
-                </table>
-            </div>
-        {/form}
+                    {/foreach}
+                    <tr data-participant-picker-empty n:attr="hidden => count(array_filter($members, fn ($member) => $member['participantId'] === null)) > 0">
+                        <td colspan="2"><b>Nejsou žádné nevybrané osoby v jednotce.</b></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
     {/snippet}
 
     <div class="modal myModal fade" id="addParticipant">
