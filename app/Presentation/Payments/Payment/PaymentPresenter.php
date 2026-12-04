@@ -74,11 +74,26 @@ use Skautis\Wsdl\PermissionException;
 use function array_filter;
 use function count;
 use function date;
+use function explode;
+use function in_array;
 use function sprintf;
+use function strtolower;
 use function substr;
 
 final class PaymentPresenter extends PaymentsBasePresenter
 {
+    /** Dialogs that change payments; every signal of theirs and of their forms is refused for a closed group. */
+    private const CLOSED_GROUP_COMPONENTS = [
+        'paymentDialog',
+        'importDialog',
+        'splitPaymentDialog',
+        'paymentInfoEmailDialog',
+        'bulkEmailRecipientsDialog',
+    ];
+
+    /** Presenter signals that change payments, in lower case; refused for a closed group. */
+    private const CLOSED_GROUP_SIGNALS = ['generatevs'];
+
     #[Persistent]
     public int $id = 0;
 
@@ -143,6 +158,25 @@ final class PaymentPresenter extends PaymentsBasePresenter
 
         $this->group = $group;
         $this->isEditable = true;
+
+        if ($group->getState() !== PaymentGroupEntity::STATE_OPEN && $this->isClosedGroupChange()) {
+            $this->flashMessage(PaymentList::CLOSED_GROUP_MESSAGE, 'warning');
+            $this->redirect('default', ['id' => $group->getId()]);
+        }
+    }
+
+    /**
+     * Dialogs and actions that change payments are not rendered for a closed group (default.latte, PaymentList.grid.latte),
+     * so a request to them, for example from an old tab, is refused in startup().
+     */
+    private function isClosedGroupChange(): bool
+    {
+        [$receiver, $signal] = $this->getSignal() ?? ['', ''];
+
+        // Component names are case-sensitive, but Nette finds handle<Signal>() methods case-insensitively.
+        return in_array(explode('-', $receiver)[0], self::CLOSED_GROUP_COMPONENTS, true)
+            || ($receiver === '' && in_array(strtolower($signal), self::CLOSED_GROUP_SIGNALS, true))
+            || $this->getAction() === 'pairTransactionToPayment';
     }
 
     public function actionDefault(int $id): void
@@ -419,7 +453,7 @@ final class PaymentPresenter extends PaymentsBasePresenter
 
     protected function createComponentPaymentList(): PaymentList
     {
-        $paymentList = $this->paymentListFactory->create($this->id, $this->isEditable);
+        $paymentList = $this->paymentListFactory->create($this->id, $this->isEditable, $this->group->getState() === PaymentGroupEntity::STATE_OPEN);
         $paymentList->setPayments($this->payments);
         $paymentList->onChange[] = function (): void {
             $this->redrawPaymentAndBankAccountGrids();
