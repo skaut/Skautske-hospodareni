@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App;
 
 use Nette\Forms\Control;
+use Nette\Http\FileUpload;
 use Nette\StaticClass;
 use Nette\Utils\Validators;
 
@@ -33,6 +34,16 @@ class MyValidators
     public static function hasSelectedAny(Control $control, mixed $values): bool
     {
         return count(array_intersect((array) $control->getValue(), (array) $values)) !== 0;
+    }
+
+    public static function maxTotalFileSize(Control $control, mixed $limit): bool
+    {
+        $total = 0;
+        foreach ((array) $control->getValue() as $file) {
+            $total += $file instanceof FileUpload ? $file->getSize() : 0;
+        }
+
+        return $total <= $limit;
     }
 
     public static function isValidEmailList(mixed $control): bool
