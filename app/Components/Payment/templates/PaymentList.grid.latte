@@ -219,7 +219,7 @@
     {var $transaction = $item->getTransaction()}
             <div class="dropdown d-inline-block">
                 <button class="btn btn-sm btn-light" type="button"
-                        data-bs-toggle="dropdown">
+                        data-bs-toggle="dropdown" data-bs-popper-config='{ "strategy": "fixed" }'>
                 {if $transaction !== NULL}
                     <span class="fi fi-rr-bank"></span>
                 </button>
