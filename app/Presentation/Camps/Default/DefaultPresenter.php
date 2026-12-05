@@ -59,7 +59,7 @@ final class DefaultPresenter extends \App\BasePresenter
             ->setPlaceholder('Název, místo...');
 
         $grid->setDataSource(new CampListDataSource($this->queryBus));
-        $grid->setDefaultSort(['startDate' => 'ASC']);
+        $grid->setDefaultSort(['startDate' => DataGrid::SORT_DESC]);
 
         $grid->setDefaultFilter([
             'search' => '',

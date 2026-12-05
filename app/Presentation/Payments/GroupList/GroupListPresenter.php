@@ -183,6 +183,11 @@ final class GroupListPresenter extends PaymentsBasePresenter
 
         $grid->addFilterText('search', '', ['name', 'units'])
             ->setPlaceholder('Hledat skupinu...');
+        $grid->addYearFilter('year', 'Rok')
+            // The select hands a year over as int (Nette casts numeric option keys), the URL as string.
+            ->setCondition(static fn (array $rows, int|string $year): array => $year === DataGrid::OPTION_ALL
+                ? $rows
+                : array_filter($rows, static fn (array $row): bool => $row['createdAt']?->format('Y') === (string) $year));
         $grid->setDefaultSort(['createdAt' => DataGrid::SORT_DESC]);
         $grid->setDataSource($this->gridRows);
 
