@@ -4,13 +4,12 @@ declare(strict_types=1);
 
 namespace App\Presentation\Travel\Default;
 
+use App\Components\DataGrid;
 use App\Components\Grids\GridFactory;
+use App\Components\Travel\CommandListDataSource;
 use App\Model\DTO\Travel\Command;
 use App\Model\Travel\TravelService;
 use App\Presentation\Travel\TravelBasePresenter;
-use Contributte\Datagrid\Datagrid;
-use Contributte\Datagrid\DataSource\DoctrineCollectionDataSource;
-use Doctrine\Common\Collections\ArrayCollection;
 
 use function array_column;
 use function array_filter;
@@ -34,7 +33,7 @@ final class DefaultPresenter extends TravelBasePresenter
         ]);
     }
 
-    protected function createComponentGrid(): Datagrid
+    protected function createComponentGrid(): DataGrid
     {
         $commands = $this->travelService->getVisibleUserCommands($this->getReadableUnitIds(), $this->getLoggedInUserId());
         $vehicleIds = array_unique(array_filter(array_column($commands, 'vehicleId')));
@@ -63,11 +62,18 @@ final class DefaultPresenter extends TravelBasePresenter
                 Command::STATE_CLOSED => 'Uzavřený',
             ])->setPrompt('Všechny');
 
+        $grid->addYearFilter('year', 'Rok')
+            // The select hands a year over as int (Nette casts numeric option keys), the URL as string.
+            ->setCondition(function (CommandListDataSource $dataSource, int|string $year): void {
+                $dataSource->filterByYear($year === DataGrid::OPTION_ALL ? null : (int) $year);
+            });
+
         $grid->addFilterText('search', '', ['purpose', 'passenger'])
             ->setPlaceholder('Účel cesty, cestující...');
 
         $grid->setDefaultFilter(['state' => Command::STATE_IN_PROGRESS], false);
-        $grid->setDataSource(new DoctrineCollectionDataSource(new ArrayCollection($commands), 'id'));
+        $grid->setDataSource(new CommandListDataSource($commands));
+        $grid->setDefaultSort(['firstTravelDate' => DataGrid::SORT_DESC]);
 
         $grid->addAction('detail', '', ':Travel:Command:detail')
             ->setIcon('fi fi-rr-search')
