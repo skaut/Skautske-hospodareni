@@ -274,6 +274,7 @@ final class BugReportsPresenter extends \App\Presentation\Admin\AdminBasePresent
     protected function createComponentGrid(): DataGrid
     {
         $grid = $this->gridFactory->create();
+        $grid->rememberListState();
         $grid->setPrimaryKey('id');
         $grid->setDataSource($this->repository->createGridQueryBuilder());
         $grid->setDefaultSort(['createdAt' => DataGrid::SORT_DESC]);

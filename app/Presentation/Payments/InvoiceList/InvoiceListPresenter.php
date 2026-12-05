@@ -236,6 +236,11 @@ final class InvoiceListPresenter extends PaymentsBasePresenter
             ],
         );
 
+        // Only the list of all invoices remembers its state; the invoices of one sequence belong to its detail.
+        if (! $this->invoiceSequence instanceof InvoiceSequence) {
+            $grid->rememberListState();
+        }
+
         $grid->addColumnNumber('id', 'Id')
              ->setSortable()
              ->setFilterText();

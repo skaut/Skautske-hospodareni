@@ -43,10 +43,7 @@ final class DefaultPresenter extends TravelBasePresenter
             __DIR__.'/CommandGrid.latte',
             ['vehicles' => $this->travelService->findVehiclesByIds($vehicleIds)],
         );
-        // Grid filters are kept in the session, so a filter survives opening a command and coming back.
-        $grid->setRememberState(true);
-        // A remembered filter the grid no longer has (removed or renamed later) is skipped instead of an error 500.
-        $grid->setStrictSessionFilterValues(false);
+        $grid->rememberListState();
 
         $grid->setPrimaryKey('id');
 

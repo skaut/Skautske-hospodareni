@@ -10,10 +10,13 @@ use Contributte\Datagrid\Localization\SimpleTranslator;
 use LogicException;
 
 use function array_combine;
+use function array_key_exists;
 use function array_map;
 use function array_reverse;
 use function date;
 use function is_array;
+use function is_int;
+use function is_string;
 use function iterator_to_array;
 use function range;
 
@@ -87,6 +90,45 @@ class DataGrid extends \Contributte\Datagrid\Datagrid
         );
 
         return is_array($data) ? $data : iterator_to_array($data);
+    }
+
+    /**
+     * List pages keep filters, sorting and page in the session, so the user finds the list as they left it
+     * after opening a record, using the top menu, browser back or F5.
+     */
+    public function rememberListState(): self
+    {
+        $this->setRememberState(true);
+        // A remembered filter the grid no longer has (removed or renamed later) is skipped instead of an error 500.
+        $this->setStrictSessionFilterValues(false);
+
+        return $this;
+    }
+
+    /** One presenter may show several lists (e.g. active and archived vehicles); each action keeps its own state. */
+    public function getSessionSectionName(): string
+    {
+        $presenter = $this->getPresenter();
+
+        return $presenter->getName().':'.$presenter->getAction().':'.$this->getUniqueId();
+    }
+
+    public function findStorageValues(): void
+    {
+        parent::findStorageValues();
+
+        if (! $this->rememberState) {
+            return;
+        }
+
+        // A remembered option that is no longer offered (a subunit after a unit switch) would filter the list
+        // to nothing while the select shows "all", so it is dropped.
+        foreach ($this->filter as $key => $value) {
+            $filter = $this->filters[$key] ?? null;
+            if ($filter instanceof FilterSelect && (is_int($value) || is_string($value)) && ! array_key_exists($value, $filter->getOptions())) {
+                unset($this->filter[$key]);
+            }
+        }
     }
 
     public function addYearFilter(string $name, string $label): FilterSelect
