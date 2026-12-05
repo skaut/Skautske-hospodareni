@@ -103,6 +103,32 @@ final class TravelServiceIntegrationTest extends IntegrationTest
         self::assertCount(0, $this->service->getVehiclesByFilter(self::UNIT_ID)->getQuery()->getResult());
     }
 
+    public function testAddCommandReturnsIdOfCreatedCommand(): void
+    {
+        $contractId = $this->createContract();
+        $vehicleId = $this->createVehicle();
+
+        $commandId = $this->service->addCommand(
+            self::UNIT_ID,
+            $contractId,
+            null,
+            $vehicleId,
+            'Cesta na výpravu',
+            'Beskydy',
+            '',
+            MoneyFactory::fromFloat(38.5),
+            MoneyFactory::fromFloat(4.2),
+            '',
+            [TransportType::get(TransportType::CAR)],
+            self::OWNER_ID,
+            'Středisko Test',
+        );
+
+        $detail = $this->service->getCommandDetail($commandId);
+        self::assertNotNull($detail);
+        self::assertSame('Cesta na výpravu', $detail->getPurpose());
+    }
+
     public function testVehicleWithCommandCannotBeRemoved(): void
     {
         $vehicleId = $this->createVehicle();

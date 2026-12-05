@@ -219,12 +219,8 @@ final class CommandPresenter extends \App\BasePresenter
     protected function createComponentForm(): CommandForm
     {
         $form = $this->commandFormFactory->create($this->getUnitId(), $this->commandId);
-        $form->onSuccess[] = function (): void {
-            if ($this->commandId !== null) {
-                $this->redirect('detail', ['id' => $this->commandId]);
-            }
-
-            $this->redirect(':Travel:Default:default');
+        $form->onSuccess[] = function (int $commandId): void {
+            $this->redirect('detail', ['id' => $commandId]);
         };
 
         return $form;
