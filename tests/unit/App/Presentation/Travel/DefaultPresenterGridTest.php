@@ -8,6 +8,7 @@ use App\Components\Grids\GridFactory;
 use App\Model\Travel\TravelService;
 use Codeception\Test\Unit;
 use Contributte\Datagrid\Datagrid;
+use Contributte\Datagrid\Storage\IStateStorage;
 use Nette\Http\IRequest;
 use Nette\Http\IResponse;
 use Nette\Security\SimpleIdentity;
@@ -30,6 +31,25 @@ final class DefaultPresenterGridTest extends Unit
         self::assertInstanceOf(Datagrid::class, $grid);
         $remember = new ReflectionProperty($grid, 'rememberState');
         self::assertTrue($remember->getValue($grid));
+    }
+
+    /** A filter remembered by an older version of the grid must not crash the page with an error 500. */
+    public function testCommandGridIgnoresRememberedFilterItNoLongerHas(): void
+    {
+        $presenter = new DefaultPresenter($this->createStub(TravelService::class), new GridFactory());
+        $this->signIn($presenter);
+
+        $grid = (new ReflectionMethod($presenter, 'createComponentGrid'))->invoke($presenter);
+        self::assertInstanceOf(Datagrid::class, $grid);
+        $storage = $this->createStub(IStateStorage::class);
+        $storage->method('loadState')->willReturnCallback(
+            static fn (string $key): mixed => $key === '_grid_filters' ? ['removedFilter' => '2025', 'search' => 'Anna'] : null,
+        );
+        $grid->setStateStorage($storage);
+
+        $grid->findStorageValues();
+
+        self::assertSame(['search' => 'Anna'], $grid->filter);
     }
 
     private function signIn(DefaultPresenter $presenter): void

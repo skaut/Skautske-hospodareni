@@ -45,6 +45,8 @@ final class DefaultPresenter extends TravelBasePresenter
         );
         // Grid filters are kept in the session, so a filter survives opening a command and coming back.
         $grid->setRememberState(true);
+        // A remembered filter the grid no longer has (removed or renamed later) is skipped instead of an error 500.
+        $grid->setStrictSessionFilterValues(false);
 
         $grid->setPrimaryKey('id');
 
