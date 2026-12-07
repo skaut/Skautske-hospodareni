@@ -89,7 +89,8 @@ final class PaymentList extends BaseControl
                 'bankAccountId' => $group?->getBankAccountId(),
             ],
         );
-        $grid->setRememberState(false, true);
+        // Each group keeps its own filters, sorting and page.
+        $grid->rememberListState((string) $this->groupId);
         $grid->setColumnsHideable();
 
         $grid->addGroupButtonAction('Odeslat email')

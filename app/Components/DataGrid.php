@@ -30,6 +30,8 @@ class DataGrid extends \Contributte\Datagrid\Datagrid
     public const SORT_ASC = 'ASC';
     public const SORT_DESC = 'DESC';
 
+    private string $stateScope = '';
+
     public function __construct()
     {
         parent::__construct();
@@ -99,8 +101,9 @@ class DataGrid extends \Contributte\Datagrid\Datagrid
      * List pages keep filters, sorting and page in the session, so the user finds the list as they left it
      * after opening a record, using the top menu, browser back or F5.
      */
-    public function rememberListState(): self
+    public function rememberListState(string $scope = ''): self
     {
+        $this->stateScope = $scope;
         $this->setRememberState(true);
         // A remembered filter the grid no longer has (removed or renamed later) is skipped instead of an error 500.
         $this->setStrictSessionFilterValues(false);
@@ -108,12 +111,16 @@ class DataGrid extends \Contributte\Datagrid\Datagrid
         return $this;
     }
 
-    /** One presenter may show several lists (e.g. active and archived vehicles); each action keeps its own state. */
+    /**
+     * One presenter may show several lists (e.g. active and archived vehicles); each action keeps its own state.
+     * A list inside a detail page passes the record ID as scope, so each record keeps its own state.
+     */
     public function getSessionSectionName(): string
     {
         $presenter = $this->getPresenter();
+        $scope = $this->stateScope === '' ? '' : ':'.$this->stateScope;
 
-        return self::SESSION_SECTION_PREFIX.$presenter->getName().':'.$presenter->getAction().':'.$this->getUniqueId();
+        return self::SESSION_SECTION_PREFIX.$presenter->getName().':'.$presenter->getAction().':'.$this->getUniqueId().$scope;
     }
 
     public function findStorageValues(): void
