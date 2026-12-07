@@ -32,6 +32,7 @@ class VehicleGrid extends BaseGridControl
             __DIR__.'/templates/VehicleGrid.latte',
             ['units' => $units, 'archived' => $this->archived],
         );
+        $grid->rememberListState();
 
         $grid->addColumnText('type', 'Typ')
             ->setSortable();

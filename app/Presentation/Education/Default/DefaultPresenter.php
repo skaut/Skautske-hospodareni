@@ -19,6 +19,7 @@ final class DefaultPresenter extends \App\BasePresenter
     protected function createComponentGrid(): DataGrid
     {
         $grid = $this->gridFactory->createSimpleGrid(__DIR__.'/@eventsGrid.latte', []);
+        $grid->rememberListState();
 
         $grid->addColumnLink('name', 'Název', ':Education:Education:', null, ['aid' => 'id'])
             ->setSortable();
