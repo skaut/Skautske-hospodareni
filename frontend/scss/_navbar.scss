@@ -110,7 +110,16 @@
 }
 
 .site-header #timer {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25em;
   color: var(--site-header-color);
+}
+
+// Uicons glyphs sit on the baseline and are a full em tall, so inline they ride
+// above the text. As a flex box the icon is exactly its glyph and gets centered.
+.site-header #timer .fi {
+  display: inline-flex;
 }
 
 .site-header .navbar-toggler {
