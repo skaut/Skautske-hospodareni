@@ -440,3 +440,11 @@
     position: static;
   }
 }
+
+// The touch-target rule widens the theme toggle from 2.35rem to 2.75rem; pull
+// the timer back by half of that so the moon-to-clock gap matches desktop.
+@media (max-width: 767.98px) {
+  .site-header .dark-mode-toggle {
+    margin-right: -0.2rem;
+  }
+}
