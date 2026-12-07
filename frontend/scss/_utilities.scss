@@ -279,6 +279,7 @@ table.table a:not(.btn):hover {
   flex: 0 0 2.5rem;
   width: 2.5rem;
   height: 2.5rem;
+  font-size: 1rem; // same icon-to-tile ratio as .tile-icon-sm
 }
 
 .design-help-sidebar [data-help-toggle] {
