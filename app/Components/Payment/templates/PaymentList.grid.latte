@@ -1,5 +1,10 @@
 {extends $baseTemplate}
 
+{block filters}
+    {include #filter-type-search, searchLabel: 'Hledat platbu'}
+    {include #filter-type-select name => 'state', label => 'Stav'}
+{/block}
+
 {block group-actions}
     <tr class="row-group-actions" n:if="$hasGroupActions || $exports || $toolbarButtons || $control->canHideColumns() || $inlineAdd">
         <th colspan="{$control->getColumnsCount()}" class="datagrid-th-form-inline">

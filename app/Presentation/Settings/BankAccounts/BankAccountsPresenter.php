@@ -290,6 +290,7 @@ final class BankAccountsPresenter extends SettingsBasePresenter
     protected function createComponentGrid(): DataGrid
     {
         $grid = $this->gridFactory->createSimpleGrid();
+        $grid->rememberListState();
         $accounts = $this->accounts->findByUnit($this->getCurrentUnitId());
         $gpcImportableAccountIds = $this->resolveGpcImportableAccountIds($accounts);
 

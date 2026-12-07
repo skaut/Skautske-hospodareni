@@ -87,7 +87,7 @@ class Payment
 
     public function seeNumberOfPaymentsWithState(string $state, int $count): void
     {
-        $this->tester->seeNumberOfElements("(//*[text()='$state'])", $count);
+        $this->tester->seeNumberOfElements("(//td[contains(@class, 'col-state')]//*[text()='$state'])", $count);
     }
 
     public function selectNextWorkdayForDueDate(): void

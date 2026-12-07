@@ -62,6 +62,8 @@ final class DefaultPresenter extends \App\Presentation\Events\BasePresenter
             ['accessCreate' => $this->authorizator->isAllowed(EventResource::CREATE, null)],
         );
 
+        $grid->rememberListState();
+
         $grid->addColumnLink('name', 'Název', ':Events:Event:', null, ['aid' => 'id'])
             ->setSortable();
 

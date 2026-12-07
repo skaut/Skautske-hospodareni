@@ -85,6 +85,12 @@ services:
     - factory: App\Model\Invoice\InvoiceAccessChecker(@Nette\Security\User, @App\Model\User\Repository\InvoiceAccessUserRepository, %invoiceAccessAllowedUserIds%)
     - App\Model\Common\Services\KeyedHasher(%appKey%)
     - App\Model\Auth\CompositeAuthorizator(@skautisAuthorizator, @App\Model\Admin\Services\AdminAccessChecker, @App\Model\Invoice\InvoiceAccessChecker)
+    - App\Components\Grids\GridStateCleaner
+    # Remembered list filters must not pass to the next user of the browser; login covers a session that expired without logout.
+    security.user:
+        setup:
+            - '$onLoggedIn[]' = [@App\Components\Grids\GridStateCleaner, clear]
+            - '$onLoggedOut[]' = [@App\Components\Grids\GridStateCleaner, clear]
     - App\Presentation\Accessory\Navigation\NavigationAuthorizator
     - App\Presentation\Accessory\Navigation\PreservingLinkGenerator
 
