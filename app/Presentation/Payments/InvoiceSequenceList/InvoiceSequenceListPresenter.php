@@ -74,6 +74,7 @@ class InvoiceSequenceListPresenter extends PaymentsBasePresenter
             __DIR__.'/grid.latte',
             [],
         );
+        $grid->rememberListState();
 
         $grid->addColumnNumber('year', 'Rok')
             ->setSortable()

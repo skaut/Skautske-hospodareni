@@ -33,6 +33,8 @@ use App\Model\Services\PdfRenderer;
 use App\Presentation\InvoiceAccess\InvoiceAccessGuard;
 use App\Presentation\Payments\PaymentsBasePresenter;
 use Contributte\Application\Response\PSR7StreamResponse;
+use Contributte\Datagrid\DataSource\DoctrineCollectionDataSource;
+use Doctrine\Common\Collections\ArrayCollection;
 use InvalidArgumentException;
 use Nette\Application\BadRequestException;
 use Throwable;
@@ -236,6 +238,11 @@ final class InvoiceListPresenter extends PaymentsBasePresenter
             ],
         );
 
+        // Only the list of all invoices remembers its state; the invoices of one sequence belong to its detail.
+        if (! $this->invoiceSequence instanceof InvoiceSequence) {
+            $grid->rememberListState();
+        }
+
         $grid->addColumnNumber('id', 'Id')
              ->setSortable()
              ->setFilterText();
@@ -267,11 +274,12 @@ final class InvoiceListPresenter extends PaymentsBasePresenter
         $grid->addFilterText('search', '', ['invoiceNumber', 'variableSymbol', 'customer.name', 'issuedBy'])
             ->setPlaceholder('Hledej...');
 
-        $grid->setDataSource(
+        // Invoices keep their fields private; a Doctrine collection sorts and filters through their getters.
+        $grid->setDataSource(new DoctrineCollectionDataSource(new ArrayCollection(
             $this->invoiceSequence instanceof InvoiceSequence
                 ? $this->invoiceRepository->getGrid($this->invoiceSequence)
                 : $this->invoiceRepository->getGridByUnits($this->getReadableUnitIds()),
-        );
+        ), 'id'));
 
         return $grid;
     }
