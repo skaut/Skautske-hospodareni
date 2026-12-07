@@ -343,11 +343,21 @@ table.table a:not(.btn):hover {
   // the row name that opens a record, and breadcrumb steps. They render as plain
   // inline text, so they need the target spelled out.
   .datagrid th a,
-  .datagrid td a:not(.btn),
-  .app-breadcrumbs a {
+  .datagrid td a:not(.btn) {
     display: inline-flex;
     align-items: center;
     min-width: 2.75rem;
     min-height: 2.75rem;
+  }
+
+  // Breadcrumb links keep their text position so the gap to the "/" is the same for
+  // short and long steps: padding widens the box to 44px, an equal negative margin
+  // cancels it in the layout.
+  .app-breadcrumbs a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding-inline: 0.5rem;
+    margin-inline: -0.5rem;
   }
 }
