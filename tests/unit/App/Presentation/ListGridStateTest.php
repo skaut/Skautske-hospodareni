@@ -15,6 +15,7 @@ use App\Components\Grids\GridFactory;
 use App\Model\Auth\IAuthorizator;
 use App\Model\Common\Services\QueryBus;
 use App\Model\Common\UnitId;
+use App\Model\Invoice\Entity\Invoice;
 use App\Model\Invoice\Repository\InvoiceRepository;
 use App\Model\Invoice\Repository\InvoiceSequenceRepository;
 use App\Model\Payment\BankAccountService;
@@ -33,7 +34,9 @@ use App\Presentation\Travel\Accessory\Components\VehicleGrid;
 use App\Presentation\Travel\Default\DefaultPresenter as TravelDefaultPresenter;
 use Codeception\Test\Unit;
 use Contributte\Datagrid\Datagrid as BaseDatagrid;
+use Contributte\Datagrid\DataSource\IDataSource;
 use Contributte\Datagrid\Storage\IStateStorage;
+use Contributte\Datagrid\Utils\Sorting;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\QueryBuilder;
 use LogicException;
@@ -162,6 +165,29 @@ final class ListGridStateTest extends Unit
         $grid->findStorageValues();
         $grid->findDefaultFilter();
         self::assertSame(['state' => 'closed'], $grid->filter);
+    }
+
+    /** A remembered sort is applied on every visit, so a column the invoice list cannot sort by would break the page for good. */
+    public function testInvoiceListSortsThroughGetters(): void
+    {
+        $invoices = [];
+        foreach (['Alfa', 'Beta'] as $id => $name) {
+            $invoice = Mockery::mock(Invoice::class);
+            $invoice->shouldReceive('getId')->andReturn($id);
+            $invoice->shouldReceive('getCustomerDisplayName')->andReturn($name);
+            $invoices[] = $invoice;
+        }
+
+        $repository = Mockery::mock(InvoiceRepository::class);
+        $repository->shouldReceive('getGridByUnits')->andReturn($invoices);
+        $dataSource = $this->presenterGrid(
+            $this->withoutConstructor(InvoiceListPresenter::class),
+            ['gridFactory' => new GridFactory(), 'invoiceRepository' => $repository],
+        )->getDataSource();
+
+        self::assertInstanceOf(IDataSource::class, $dataSource);
+        $dataSource->sort(new Sorting(['customerDisplayName' => 'DESC']));
+        self::assertSame([$invoices[1], $invoices[0]], [...$dataSource->getData()]);
     }
 
     /** A grid not opted in, e.g. one inside a detail page, keeps the global default of not remembering. */
