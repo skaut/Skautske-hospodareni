@@ -350,21 +350,14 @@ table.table a:not(.btn):hover {
     min-height: 2.75rem;
   }
 
-  // Breadcrumb links keep their text width so the gap to the "/" is the same for
-  // short and long steps; an invisible centred box widens the tap area to 44px.
+  // Breadcrumb links keep their text position so the gap to the "/" is the same for
+  // short and long steps: padding widens the box to 44px, an equal negative margin
+  // cancels it in the layout.
   .app-breadcrumbs a {
-    position: relative;
     display: inline-flex;
     align-items: center;
     min-height: 2.75rem;
-
-    &::after {
-      content: "";
-      position: absolute;
-      inset: 0 auto;
-      left: 50%;
-      width: max(100%, 2.75rem);
-      transform: translateX(-50%);
-    }
+    padding-inline: 0.5rem;
+    margin-inline: -0.5rem;
   }
 }
