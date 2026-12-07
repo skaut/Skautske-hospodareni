@@ -24,6 +24,9 @@ class DataGrid extends \Contributte\Datagrid\Datagrid
 {
     public const OPTION_ALL = 'all';
 
+    /** Every remembered list keeps its state in a session section with this prefix; GridStateCleaner removes them on logout. */
+    public const SESSION_SECTION_PREFIX = 'grid/';
+
     public const SORT_ASC = 'ASC';
     public const SORT_DESC = 'DESC';
 
@@ -110,7 +113,7 @@ class DataGrid extends \Contributte\Datagrid\Datagrid
     {
         $presenter = $this->getPresenter();
 
-        return $presenter->getName().':'.$presenter->getAction().':'.$this->getUniqueId();
+        return self::SESSION_SECTION_PREFIX.$presenter->getName().':'.$presenter->getAction().':'.$this->getUniqueId();
     }
 
     public function findStorageValues(): void
