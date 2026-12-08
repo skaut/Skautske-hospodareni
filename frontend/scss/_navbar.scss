@@ -110,7 +110,17 @@
 }
 
 .site-header #timer {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25em;
   color: var(--site-header-color);
+}
+
+// Uicons glyphs sit on the baseline and are a full em tall, so inline they ride
+// above the text. As a flex box the icon is exactly its glyph and gets centered.
+.site-header #timer .fi,
+.site-header-actions .btn > .fi {
+  display: inline-flex;
 }
 
 .site-header .navbar-toggler {
@@ -123,6 +133,7 @@
 
 .navbar-logout {
   min-width: 2.35rem;
+  min-height: 1.6875rem; // keeps the 27px height after the icon became exactly 1em tall
   border-color: var(--site-header-control-border);
   background: transparent;
   color: var(--site-header-color);
@@ -154,6 +165,13 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+// Center the chevron on the text: inline (desktop) Tabler's 0.306em lifts it
+// about 1px; as a flex item (touch layout) its "v" sits in the lower half of the box.
+.ui--current-role::after {
+  margin-top: -0.15em;
+  vertical-align: 0.23em;
 }
 
 .site-header.navbar-expand-lg .navbar-collapse .role-switcher-menu {
@@ -420,5 +438,13 @@
 
   .site-submenu {
     position: static;
+  }
+}
+
+// The touch-target rule widens the theme toggle from 2.35rem to 2.75rem; pull
+// the timer back by half of that so the moon-to-clock gap matches desktop.
+@media (max-width: 767.98px) {
+  .site-header .dark-mode-toggle {
+    margin-right: -0.2rem;
   }
 }
