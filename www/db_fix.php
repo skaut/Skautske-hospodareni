@@ -15,7 +15,7 @@ header('Content-Type: text/plain; charset=utf-8');
 
 Environment::load(dirname(__DIR__));
 
-$configuredToken = trim((string) getenv('DB_FIX_TOKEN_SHA256'));
+$configuredToken = trim((string) Environment::get('DB_FIX_TOKEN_SHA256'));
 $providedToken = trim((string) ($_GET['token'] ?? $_POST['token'] ?? ''));
 
 if (

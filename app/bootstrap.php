@@ -15,8 +15,6 @@ $projectDir = dirname(__DIR__);
 $tempDir = dirname(__DIR__).'/temp';
 $logDir = __DIR__.'/../log';
 
-putenv('TMPDIR='.$tempDir);
-
 Environment::load($projectDir);
 $environment = Environment::getConfiguration();
 $appEnv = $environment['appEnv'];

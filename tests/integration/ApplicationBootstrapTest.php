@@ -17,11 +17,6 @@ use function var_export;
 use const JSON_THROW_ON_ERROR;
 use const PHP_BINARY;
 
-/**
- * Aplikace musí nastartovat přes app/bootstrap.php i v debug režimu, kde RobotLoader při startu
- * prochází app/. Bootstrap běží v čerstvém PHP procesu: v procesu testů jsou třídy Nette už
- * načtené, takže by se tam chyba v pořadí autoloaderů neprojevila.
- */
 final class ApplicationBootstrapTest extends Unit
 {
     public function testBootstrapCreatesContainerInDebugMode(): void
@@ -34,7 +29,11 @@ final class ApplicationBootstrapTest extends Unit
 
         // APP_MAINTENANCE_BYPASS zapne debug režim bez přepnutí na vývojovou konfiguraci.
         exec(
-            sprintf('APP_MAINTENANCE_BYPASS=1 %s -r %s 2>&1', escapeshellarg(PHP_BINARY), escapeshellarg($script)),
+            sprintf(
+                'APP_MAINTENANCE_BYPASS=1 %s -d disable_functions=putenv -r %s 2>&1',
+                escapeshellarg(PHP_BINARY),
+                escapeshellarg($script),
+            ),
             $output,
             $exitCode,
         );

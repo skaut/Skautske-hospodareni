@@ -8,37 +8,32 @@ use Codeception\Test\Unit;
 use Nette\Utils\FileSystem;
 use RuntimeException;
 
-use function dirname;
 use function getenv;
-use function is_array;
-use function putenv;
+use function loadTestEnvironmentConfiguration;
 use function sys_get_temp_dir;
 use function uniqid;
 
 /**
  * Environment čte .env soubory a staví z nich konfiguraci aplikace.
  *
- * Test pracuje s reálnými soubory v temp adresáři a reálnými proměnnými prostředí; původní stav
- * procesu si po sobě vrací, protože ostatní testy běží ve stejném procesu.
+ * Test pracuje s reálnými soubory v temp adresáři. Proměnné prostředí předává loaderu sám, aby hodnoty
+ * z kontejneru nepřebily fixture. Po sobě vrací superglobální pole i konfiguraci reálného projektu,
+ * protože ostatní testy běží ve stejném procesu.
  */
 final class EnvironmentTest extends Unit
 {
-    /** @var array<string, string> */
-    private array $originalEnvironment = [];
+    /** @var array<mixed> */
+    private array $originalEnv = [];
+
+    /** @var array<mixed> */
+    private array $originalServer = [];
 
     private string $workDir;
 
     protected function _before(): void
     {
-        $environment = getenv();
-        $this->originalEnvironment = is_array($environment) ? $environment : [];
-
-        // Proměnné, které už v prostředí jsou, mají přednost před .env soubory — pro test je tedy
-        // musíme odklidit, jinak by hodnoty z kontejneru přebily fixture.
-        foreach ($this->testVariables() as $name) {
-            putenv($name);
-            unset($_ENV[$name], $_SERVER[$name]);
-        }
+        $this->originalEnv = $_ENV;
+        $this->originalServer = $_SERVER;
 
         $this->workDir = sys_get_temp_dir().'/environment-test-'.uniqid();
         FileSystem::createDir($this->workDir);
@@ -48,24 +43,18 @@ final class EnvironmentTest extends Unit
     {
         FileSystem::delete($this->workDir);
 
-        foreach ($this->testVariables() as $name) {
-            putenv($name);
-            unset($_ENV[$name], $_SERVER[$name]);
-        }
-
-        foreach ($this->originalEnvironment as $name => $value) {
-            putenv($name.'='.$value);
-        }
+        $_ENV = $this->originalEnv;
+        $_SERVER = $this->originalServer;
 
         // Vrátí konfiguraci načtenou z reálného projektu, na které závisí ostatní testy.
-        Environment::reload(dirname(__DIR__, 2));
+        loadTestEnvironmentConfiguration();
     }
 
     public function testConfigurationUsesDefaultsWhenOnlyRequiredVariablesAreSet(): void
     {
         $this->writeEnv('.env', $this->requiredVariables());
 
-        Environment::reload($this->workDir);
+        $this->reload();
         $configuration = Environment::getConfiguration();
 
         self::assertSame('dev', $configuration['appEnv']);
@@ -95,7 +84,7 @@ final class EnvironmentTest extends Unit
     {
         $this->writeEnv('.env', $this->requiredVariables()."\nAPP_ENV=prod\n");
 
-        Environment::reload($this->workDir);
+        $this->reload();
         $configuration = Environment::getConfiguration();
 
         self::assertSame('prod', $configuration['appEnv']);
@@ -112,7 +101,7 @@ final class EnvironmentTest extends Unit
         $this->writeEnv('.env.staging', "SEND_EMAIL=no\n");
         $this->writeEnv('.env.staging.local', "APP_BASE_URL=https://staging.example.com/\n");
 
-        Environment::reload($this->workDir);
+        $this->reload();
         $configuration = Environment::getConfiguration();
 
         self::assertSame('test', $configuration['environmentMode']);
@@ -126,7 +115,7 @@ final class EnvironmentTest extends Unit
         $this->writeEnv('.env', $this->requiredVariables()."\nAPP_ENV=ci\n");
         $this->writeEnv('.env.local', "APP_BASE_URL=https://local.example.com\n");
 
-        Environment::reload($this->workDir);
+        $this->reload();
         $configuration = Environment::getConfiguration();
 
         self::assertSame('test', $configuration['environmentMode']);
@@ -149,7 +138,7 @@ final class EnvironmentTest extends Unit
             ."=chybí jméno\n",
         );
 
-        Environment::reload($this->workDir);
+        $this->reload();
         $configuration = Environment::getConfiguration();
 
         self::assertSame('https://beta.example.com', $configuration['appBaseUrl']);
@@ -168,7 +157,7 @@ final class EnvironmentTest extends Unit
             ."GOTENBERG_PASSWORD=test-password\n",
         );
 
-        Environment::reload($this->workDir);
+        $this->reload();
         $configuration = Environment::getConfiguration();
 
         self::assertSame('https://gotenberg.example.test', $configuration['gotenbergUrl']);
@@ -183,7 +172,7 @@ final class EnvironmentTest extends Unit
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('GOTENBERG_USERNAME and GOTENBERG_PASSWORD must be configured together.');
 
-        Environment::reload($this->workDir);
+        $this->reload();
     }
 
     public function testBooleanVariablesAcceptTextualValuesAndFallBackOnGarbage(): void
@@ -198,7 +187,7 @@ final class EnvironmentTest extends Unit
             ."MAINTENANCE_ALLOWED_IPS=10.0.0.1,10.0.0.2\n",
         );
 
-        Environment::reload($this->workDir);
+        $this->reload();
         $configuration = Environment::getConfiguration();
 
         self::assertTrue($configuration['sendEmail']);
@@ -212,7 +201,7 @@ final class EnvironmentTest extends Unit
     {
         $this->writeEnv('.env', $this->requiredVariables()."APP_ENV=fialová\n");
 
-        Environment::reload($this->workDir);
+        $this->reload();
 
         self::assertSame('test', Environment::getConfiguration()['environmentMode']);
     }
@@ -221,7 +210,7 @@ final class EnvironmentTest extends Unit
     {
         $this->writeEnv('.env', $this->requiredVariables()."GOOGLE_CREDENTIALS_FILE=/etc/secrets/google.json\n");
 
-        Environment::reload($this->workDir);
+        $this->reload();
 
         self::assertSame('/etc/secrets/google.json', Environment::getConfiguration()['google']['credentialsPath']);
     }
@@ -233,18 +222,59 @@ final class EnvironmentTest extends Unit
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('Missing required environment variable APPLICATION_ID.');
 
-        Environment::reload($this->workDir);
+        $this->reload();
     }
 
     public function testRepeatedLoadOfTheSameProjectIsNoOp(): void
     {
         $this->writeEnv('.env', $this->requiredVariables()."APP_BASE_URL=https://first.example.com\n");
-        Environment::reload($this->workDir);
+        $this->reload();
 
         $this->writeEnv('.env', $this->requiredVariables()."APP_BASE_URL=https://second.example.com\n");
-        Environment::load($this->workDir);
+        Environment::load($this->workDir, []);
 
         self::assertSame('https://first.example.com', Environment::getConfiguration()['appBaseUrl']);
+    }
+
+    public function testEnvironmentVariablesTakePrecedenceOverFiles(): void
+    {
+        $this->writeEnv('.env', $this->requiredVariables()."APP_ENV=prod\nAPP_BASE_URL=https://file.example.com\n");
+
+        Environment::reload($this->workDir, ['APP_ENV' => 'beta', 'APP_BASE_URL' => 'https://env.example.com']);
+        $configuration = Environment::getConfiguration();
+
+        self::assertSame('beta', $configuration['appEnv']);
+        self::assertSame('https://env.example.com', $configuration['appBaseUrl']);
+    }
+
+    public function testLoadedVariablesAreReadWithoutChangingProcessEnvironment(): void
+    {
+        $this->writeEnv('.env', $this->requiredVariables()."ENVIRONMENT_TEST_TOKEN=abc\n");
+
+        $this->reload();
+
+        self::assertSame('abc', Environment::get('ENVIRONMENT_TEST_TOKEN'));
+        self::assertNull(Environment::get('ENVIRONMENT_TEST_MISSING'));
+        self::assertFalse(getenv('ENVIRONMENT_TEST_TOKEN'), 'servery mají putenv() zakázané');
+    }
+
+    public function testMaintenanceBypassVariablesOverrideFiles(): void
+    {
+        $this->writeEnv('.env', $this->requiredVariables()."APP_ENV=prod\nTRACY_SHOW_BAR=false\n");
+
+        Environment::reload($this->workDir, MaintenanceMode::DEBUG_BYPASS_VARIABLES);
+        $configuration = Environment::getConfiguration();
+
+        self::assertTrue($configuration['maintenance']['debugBypass']);
+        self::assertTrue($configuration['tracyShowBar']);
+    }
+
+    /**
+     * Bez proměnných prostředí: hodnoty z kontejneru, např. APP_ENV=ci, by jinak přebily fixture.
+     */
+    private function reload(): void
+    {
+        Environment::reload($this->workDir, []);
     }
 
     private function requiredVariables(): string
@@ -255,40 +285,5 @@ final class EnvironmentTest extends Unit
     private function writeEnv(string $name, string $contents): void
     {
         FileSystem::write($this->workDir.'/'.$name, $contents);
-    }
-
-    /** @return string[] */
-    private function testVariables(): array
-    {
-        return [
-            'APP_ENV',
-            'APP_BASE_URL',
-            'APP_MAINTENANCE_BYPASS',
-            'APP_RELEASE_HASH',
-            'APP_KEY',
-            'APPLICATION_ID',
-            'DB_HOST',
-            'DB_USER',
-            'DB_PASSWORD',
-            'DB_NAME',
-            'ERROR_EMAILS',
-            'GOOGLE_CREDENTIALS_FILE',
-            'GOOGLE_REDIRECT_URI',
-            'GITHUB_ISSUES_LABELS',
-            'GITHUB_ISSUES_OWNER',
-            'GITHUB_ISSUES_REPOSITORY',
-            'GITHUB_ISSUES_TOKEN',
-            'GOTENBERG_URL',
-            'GOTENBERG_USERNAME',
-            'GOTENBERG_PASSWORD',
-            'MAINTENANCE_ALLOWED_IPS',
-            'MAINTENANCE_MODE',
-            'MAINTENANCE_STARTED_AT_LABEL',
-            'SEND_EMAIL',
-            'SENTRY_DSN',
-            'SKAUTIS_TEST_MODE',
-            'TRACY_SHOW_BAR',
-            'BROKEN_LINE_WITHOUT_SEPARATOR',
-        ];
     }
 }

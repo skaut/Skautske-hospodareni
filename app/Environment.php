@@ -18,7 +18,6 @@ use function getenv;
 use function in_array;
 use function is_file;
 use function preg_match;
-use function putenv;
 use function rtrim;
 use function str_contains;
 use function str_ends_with;
@@ -35,19 +34,26 @@ final class Environment
 
     private static ?string $projectDir = null;
 
+    /** @var array<string, string> */
+    private static array $variables = [];
+
     /** @var array<string, mixed>|null */
     private static ?array $configuration = null;
 
-    public static function load(string $projectDir): void
+    /**
+     * @param array<string, string>|null $environment variables that take precedence over the .env files,
+     *                                                the process environment by default
+     */
+    public static function load(string $projectDir, ?array $environment = null): void
     {
         if (self::$loaded && self::$projectDir === $projectDir) {
             return;
         }
 
         self::$projectDir = $projectDir;
+        self::$variables = $environment ?? getenv();
 
-        /** @var array<string, bool> $protectedVariables */
-        $protectedVariables = array_fill_keys(array_keys(getenv()), true);
+        $protectedVariables = array_fill_keys(array_keys(self::$variables), true);
 
         self::loadFile($projectDir.'/.env', $protectedVariables);
 
@@ -64,12 +70,28 @@ final class Environment
         self::$loaded = true;
     }
 
-    public static function reload(string $projectDir): void
+    /**
+     * @param array<string, string>|null $environment variables that take precedence over the .env files,
+     *                                                the process environment by default
+     */
+    public static function reload(string $projectDir, ?array $environment = null): void
     {
         self::$loaded = false;
         self::$configuration = null;
 
-        self::load($projectDir);
+        self::load($projectDir, $environment);
+    }
+
+    /**
+     * Returns the variable from the environment or the .env files, null when it is missing or empty.
+     */
+    public static function get(string $name): ?string
+    {
+        if (! self::$loaded) {
+            throw new RuntimeException('Environment has not been loaded yet.');
+        }
+
+        return self::getNullableString($name);
     }
 
     /** @return array<string, mixed> */
@@ -255,13 +277,9 @@ final class Environment
 
     private static function getNullableString(string $name): ?string
     {
-        $value = getenv($name);
+        $value = self::$variables[$name] ?? '';
 
-        if ($value === false || $value === '') {
-            return null;
-        }
-
-        return $value;
+        return $value === '' ? null : $value;
     }
 
     private static function getBool(string $name, bool $default = false): bool
@@ -298,7 +316,7 @@ final class Environment
 
     private static function setVariable(string $name, string $value): void
     {
-        putenv($name.'='.$value);
+        self::$variables[$name] = $value;
         $_ENV[$name] = $value;
         $_SERVER[$name] = $value;
     }
