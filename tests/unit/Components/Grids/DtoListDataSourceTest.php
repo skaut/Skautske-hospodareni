@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Components\Grids;
 
 use Codeception\Test\Unit;
+use Contributte\Datagrid\Datagrid;
 use Contributte\Datagrid\Utils\Sorting;
+use LogicException;
 
 use function array_map;
 
@@ -52,6 +54,25 @@ final class DtoListDataSourceTest extends Unit
             $expectedOrder,
             array_map(static fn (SortableItem $item): string => $item->getName(), $dataSource->getData()),
         );
+    }
+
+    public function testAppliesOnlyFiltersWithValueAndCondition(): void
+    {
+        $grid = new Datagrid();
+        $dataSource = new DtoListDataSource([new SortableItem('Adam'), new SortableItem('Bořek'), new SortableItem('Adéla')]);
+
+        $name = $grid->addFilterText('name', 'Název', ['name'])
+            ->setCondition(static function (DtoListDataSource $dataSource, string $prefix): void {
+                $dataSource->keepWhere(static fn (SortableItem $item): bool => str_starts_with($item->getName(), $prefix));
+            });
+        $name->setValue('Ad');
+        $unset = $grid->addFilterText('unset', 'Bez hodnoty', ['name'])
+            ->setCondition(static fn (): never => throw new LogicException('A filter without a value must not run.'));
+
+        $dataSource->filter([$name, $unset]);
+
+        $this->assertSame(['Adam', 'Adéla'], array_map(static fn (SortableItem $item): string => $item->getName(), $dataSource->getData()));
+        $this->assertSame(2, $dataSource->getCount());
     }
 }
 

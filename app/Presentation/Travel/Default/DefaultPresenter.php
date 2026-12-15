@@ -43,6 +43,7 @@ final class DefaultPresenter extends TravelBasePresenter
             __DIR__.'/CommandGrid.latte',
             ['vehicles' => $this->travelService->findVehiclesByIds($vehicleIds)],
         );
+        $grid->rememberListState();
 
         $grid->setPrimaryKey('id');
 

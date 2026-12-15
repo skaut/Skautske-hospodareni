@@ -92,7 +92,7 @@ final class AnnouncementsPresenter extends \App\Presentation\Admin\AdminBasePres
         $grid->setOuterFilterRendering(true);
         $grid->setCollapsibleOuterFilters(false);
         $grid->setColumnReset(false);
-        $grid->setRememberState(false);
+        $grid->rememberListState();
         $grid->setDefaultSort(['publishedAt' => DataGrid::SORT_DESC]);
 
         $now = new DateTimeImmutable();

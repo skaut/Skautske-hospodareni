@@ -6,12 +6,15 @@ namespace App\Components\Grids;
 
 use App\Utils\CzechStringComparator;
 use Contributte\Datagrid\DataSource\IDataSource;
+use Contributte\Datagrid\Filter\Filter;
 use Contributte\Datagrid\Utils\Sorting;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Criteria;
 use Doctrine\Common\Collections\Expr\ClosureExpressionVisitor;
 use Nette\NotImplementedException;
 
+use function array_filter;
+use function array_values;
 use function usort;
 
 /** @template T */
@@ -32,14 +35,35 @@ final class DtoListDataSource implements IDataSource
         $this->criteria = Criteria::create();
     }
 
-    /** @param mixed[] $filters */
+    /** @param Filter[] $filters */
     public function filter(array $filters): void
     {
-        if ($filters === []) {
-            return;
-        }
+        foreach ($filters as $filter) {
+            $callback = $filter->getConditionCallback();
 
-        throw new NotImplementedException('This data source does not support filtering');
+            if ($callback === null) {
+                throw new NotImplementedException('This data source supports only filters with a condition');
+            }
+
+            // A filter nobody chose has no value; the other data sources of the datagrid skip it as well.
+            if ($filter->isValueSet()) {
+                $callback($this, $filter->getValue());
+            }
+        }
+    }
+
+    /**
+     * Keeps only the items for which the predicate returns true. Applied at once, so sorting and counting see the result.
+     *
+     * @param callable(T): bool $predicate
+     *
+     * @phpstan-return $this
+     */
+    public function keepWhere(callable $predicate): self
+    {
+        $this->collection = new ArrayCollection(array_values(array_filter($this->collection->toArray(), $predicate)));
+
+        return $this;
     }
 
     /**
