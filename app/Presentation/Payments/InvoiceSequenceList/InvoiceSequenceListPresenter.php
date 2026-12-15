@@ -16,6 +16,7 @@ use App\Model\Infrastructure\Repository\RepositoryService;
 use App\Model\Invoice\EmailTemplate;
 use App\Model\Invoice\EmailType;
 use App\Model\Invoice\Entity\InvoiceSequence;
+use App\Model\Invoice\Enum\InvoiceSequenceState;
 use App\Model\Invoice\Manager\InvoiceSequenceManager;
 use App\Model\Invoice\Repository\InvoiceRepository;
 use App\Model\Invoice\Repository\InvoiceSequenceRepository;
@@ -104,7 +105,8 @@ class InvoiceSequenceListPresenter extends PaymentsBasePresenter
         $grid->addAction('close', '', 'close!', ['id' => 'id'])
             ->setIcon('fi fi-rr-cross-circle')
             ->setTitle('Uzavřít řadu')
-            ->setClass('btn btn-sm btn-outline-warning')
+            ->setClass('btn btn-sm btn-outline-danger')
+            ->setRenderCondition(static fn (array $row): bool => $row['state'] === InvoiceSequenceState::OPEN)
             ->setConfirmation(
                 new StringConfirmation('Opravdu chceš uzavřít řadu %s?', 'sequence'),
             );
@@ -112,7 +114,8 @@ class InvoiceSequenceListPresenter extends PaymentsBasePresenter
         $grid->addAction('reopen', '', 'reopen!', ['id' => 'id'])
             ->setIcon('fi fi-rr-check-circle')
             ->setTitle('Znovu otevřít řadu')
-            ->setClass('btn btn-sm btn-outline-warning');
+            ->setClass('btn btn-sm btn-outline-success')
+            ->setRenderCondition(static fn (array $row): bool => $row['state'] === InvoiceSequenceState::CLOSED);
 
         $grid->addAction('delete', '', 'remove!', ['id' => 'id'])
             ->setIcon('fi fi-rr-trash')
