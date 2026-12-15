@@ -31,30 +31,35 @@
                 {include errors $form['emails']}
             </div>
 
-            <div class="mb-3">
-                <label n:name="amount"/>
-                <div class="input-group w-50">
-                    {include control $form['amount']}
-                    <div class="input-group-text">
-                        Kč
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="mb-3">
+                        <label n:name="amount"/>
+                        <div class="input-group">
+                            {include control $form['amount']}
+                            <div class="input-group-text">
+                                Kč
+                            </div>
+                        </div>
+                        {include errors $form['amount']}
                     </div>
                 </div>
-                {include errors $form['amount']}
-            </div>
-
-            <div class="mb-3">
-                <label n:name="dueDate"/>
-                <div class="input-group w-50">
-                    <div class="input-group-text">
-                        <i class="fi fi-rr-calendar" aria-hidden="true"></i>
+                <div class="col-md-6">
+                    <div class="mb-3">
+                        <label n:name="dueDate"/>
+                        <div class="input-group">
+                            <div class="input-group-text">
+                                <i class="fi fi-rr-calendar" aria-hidden="true"></i>
+                            </div>
+                            {include control $form['dueDate'], 'date'}
+                        </div>
+                        {include errors $form['dueDate']}
                     </div>
-                    {include control $form['dueDate'], 'date'}
                 </div>
-                {include errors $form['dueDate']}
             </div>
 
             <div class="row">
-                <div class="col-md-6 pe-0">
+                <div class="col-md-6">
                     <div class="mb-3">
                         <label n:name="variableSymbol"/>
                         <small class="text-body-secondary">volitelný</small>
@@ -70,10 +75,10 @@
                     </div>
                 </div>
                 <div class="col-md-6">
-                    <div class="mb-3 ms-2">
+                    <div class="mb-3">
                         <label n:name="constantSymbol"/>
                         <small class="text-body-secondary">volitelný</small>
-                        {include control $form['constantSymbol'], 'w-50'}
+                        {include control $form['constantSymbol']}
                         {include errors $form['constantSymbol']}
                     </div>
                 </div>
