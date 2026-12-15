@@ -126,9 +126,10 @@ class CommandForm extends Control
         $form->onSuccess[] = function (BaseForm $form) use ($vehicleSelectBox): void {
             try {
                 if ($this->commandId === null) {
-                    $this->createCommand($form->getValues(ArrayHash::class));
+                    $commandId = $this->createCommand($form->getValues(ArrayHash::class));
                 } else {
                     $this->updateCommand($form->getValues(ArrayHash::class));
+                    $commandId = (int) $this->commandId;
                 }
             } catch (VehicleIsArchived) {
                 // Archived vehicles are filtered out of the select, so this only happens
@@ -138,7 +139,7 @@ class CommandForm extends Control
                 return;
             }
 
-            $this->onSuccess();
+            $this->onSuccess($commandId);
         };
 
         if ($this->commandId !== null) {
@@ -228,13 +229,13 @@ class CommandForm extends Control
         $vehicles->setDefaultValue($vehicleId);
     }
 
-    private function createCommand(ArrayHash $values): void
+    private function createCommand(ArrayHash $values): int
     {
         $presenter = $this->getPresenter();
         if (! $presenter instanceof BasePresenter) {
             throw new LogicException('Assertion failed.');
         }
-        $this->model->addCommand(
+        $commandId = $this->model->addCommand(
             $this->unitId,
             isset($values['contract_id']) ? (int) $values['contract_id'] : null,
             $this->createPassenger($values),
@@ -251,6 +252,8 @@ class CommandForm extends Control
         );
 
         $presenter->flashMessage('Cestovní příkaz byl založen.');
+
+        return $commandId;
     }
 
     private function updateCommand(ArrayHash $values): void
