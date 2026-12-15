@@ -142,6 +142,38 @@ class CommandRepositoryTest extends IntegrationTest
         }
     }
 
+    public function testFindVisibleByUserReturnsNewestFirst(): void
+    {
+        foreach ([1, 2, 3] as $_) {
+            $this->tester->haveInDatabase('tc_commands', [
+                'owner_id' => 7,
+                'unit_id' => 10,
+                'purpose' => 'Převoz materiálu na tábor',
+                'place' => 'Krno',
+                'fellow_passengers' => 'František Maša sr.',
+                'vehicle_id' => null,
+                'fuel_price' => 0,
+                'amortization' => 0,
+                'note' => 'Poznámka',
+                'driver_name' => 'František Maša',
+                'driver_contact' => '123456789',
+                'driver_address' => '---',
+                'next_travel_id' => 1,
+                'transport_types' => Json::encode([TransportType::CAR]),
+                'unit' => '',
+                'closed_at' => null,
+                'contract_id' => null,
+            ]);
+        }
+
+        $commandIds = array_map(
+            static fn (Command $command): int => $command->getId(),
+            $this->repository->findVisibleByUser([], 7),
+        );
+
+        $this->assertSame([3, 2, 1], $commandIds);
+    }
+
     public function testFindReturnsCorrectlyHydratedAggregate(): void
     {
         $this->createCommandWithTwoTravels();
@@ -241,9 +273,9 @@ class CommandRepositoryTest extends IntegrationTest
         return [
             [[], 4, [6]],
             [[1], 3, [5]],
-            [[1], 4, [5, 6]],
+            [[1], 4, [6, 5]],
             [[2], 4, [6]],
-            [[1, 999], 3, [5, 6]],
+            [[1, 999], 3, [6, 5]],
         ];
     }
 
@@ -272,7 +304,7 @@ class CommandRepositoryTest extends IntegrationTest
         return [
             [[], 4, [7]],
             [[1], 3, [5]],
-            [[1], 4, [5, 7]],
+            [[1], 4, [7, 5]],
             [[2], 3, [6]],
         ];
     }
