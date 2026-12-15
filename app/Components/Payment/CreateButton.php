@@ -21,8 +21,7 @@ class CreateButton extends BaseControl
         $this->css = [
             'wrap' => 'd-inline-block ms-2',
             'group' => 'btn-group',
-            'main' => 'btn btn-sm btn-primary',
-            'toggle' => 'btn btn-sm btn-primary dropdown-toggle dropdown-toggle-split',
+            'main' => 'btn btn-sm btn-primary dropdown-toggle',
             'menu' => 'dropdown-menu dropdown-menu-end',
         ];
     }

@@ -60,6 +60,8 @@ class Payment
         $I->clickStable('[data-test="payment-nav-groups"]');
         $I->waitForElementVisible('[data-test="payments-groups-page"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
         $I->clickStable(self::GROUP_CREATE_BUTTON);
+        $I->waitForElementVisible('[data-test="create-button-menu"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        $I->clickStable('[data-test="create-button-item-general"]');
         $I->waitForElementVisible(self::GROUP_FORM, AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
         $I->waitForText('Nová platební skupina - Obecná', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
         $I->seeInCurrentUrl('/platby/skupiny/nova');

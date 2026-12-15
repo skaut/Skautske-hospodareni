@@ -44,7 +44,7 @@ abstract class PaymentAcceptanceCest extends BaseAcceptanceCest
                 $I->waitForElementVisible('[data-test="payments-page"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
                 $I->clickStable('[data-test="payment-nav-groups"]');
                 $I->waitForText('Platební skupiny', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
-                $I->clickStable('[data-test="create-button-toggle"]');
+                $I->clickStable('[data-test="create-button-main"]');
                 $I->waitForElementVisible('[data-test="create-button-menu"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
                 $I->clickStable($menuItemSelector);
                 $I->waitForText($pageTitle, AcceptanceTester::ELEMENT_LOAD_TIMEOUT);

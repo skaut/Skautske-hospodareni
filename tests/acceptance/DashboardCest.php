@@ -64,7 +64,7 @@ class DashboardCest extends BaseAcceptanceCest
         );
         $I->seeElement('[data-test="dashboard-payment-actions"] [data-test="create-button-main"]');
         $I->seeElement('[data-test="dashboard-payment-actions"] [data-test="pair-button-main"]');
-        $I->clickStable('[data-test="dashboard-payment-actions"] [data-test="create-button-toggle"]');
+        $I->clickStable('[data-test="dashboard-payment-actions"] [data-test="create-button-main"]');
         $I->waitForElementVisible('[data-test="dashboard-payment-actions"] [data-test="create-button-menu"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
         $I->seeElement('[data-test="create-button-item-general"]');
         $I->seeElement('[data-test="create-button-item-camp"]');
@@ -88,7 +88,7 @@ class DashboardCest extends BaseAcceptanceCest
             $I->grabAttributeFrom('[data-test="dashboard-payment-actions"] [data-test="create-button-item-education"]', 'href'),
         );
 
-        $I->clickStable('[data-test="dashboard-payment-actions"] [data-test="create-button-main"]');
+        $I->clickStable('[data-test="dashboard-payment-actions"] [data-test="create-button-item-general"]');
         $I->waitForElementVisible('[data-test="payment-group-form-page"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
         $I->seeInCurrentUrl('/platby/skupiny/nova');
 
