@@ -23,8 +23,7 @@ if ($maintenance['enabled']) {
         exit;
     }
 
-    MaintenanceMode::enableDebugBypass();
-    Environment::reload($projectDir);
+    Environment::reload($projectDir, [...getenv(), ...MaintenanceMode::DEBUG_BYPASS_VARIABLES]);
 }
 
 $container = require __DIR__ . '/../app/bootstrap.php';

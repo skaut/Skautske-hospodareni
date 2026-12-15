@@ -5,6 +5,7 @@ WORKDIR /app
 COPY --chown=docker:docker . /app/
 COPY docker/containers/php/docker.conf /etc/php/8.3/fpm/pool.d/www.conf
 COPY docker/containers/php/ini/php.ini /etc/php/8.3/fpm/conf.d/php.ini
+COPY docker/containers/php/ini/fpm.ini /etc/php/8.3/fpm/conf.d/fpm.ini
 COPY docker/containers/php/ini/php.ini /etc/php/8.3/cli/conf.d/php.ini
 
 USER docker

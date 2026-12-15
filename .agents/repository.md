@@ -53,6 +53,7 @@ CI commands always use the base and CI Compose files, without the rootless overr
 - Nette 3.1 for the application, DI, forms, HTTP, security, and presenters.
 - Latte 3 for server-side templates.
 - Configuration and DI are in NEON files under `app/config`.
+- The servers disable `putenv()` for the web; Docker PHP-FPM does too (`docker/containers/php/ini/fpm.ini`). Read environment and `.env` values only through `App\Environment` (`getConfiguration()`, `get()`), never through `putenv()` or `getenv()`.
 - Doctrine ORM and DBAL through Nettrine, Doctrine migrations in `migrations/<year>`.
 - Always implement persisted schema changes through a migration. Do not edit the database schema manually as a substitute for a migration. If you generate a migration from mapping changes, use `bin/console migrations:diff` inside the Docker container.
 - Autoloading is classmap-based through `app/`, not PSR-4. When renaming classes or moving files, consider the impact on the Composer classmap.

@@ -18,8 +18,6 @@ require_once __DIR__.'/env-bootstrap.php';
 $tempDir = dirname(__DIR__).'/temp';
 $logDir = __DIR__.'/../log';
 
-putenv('TMPDIR='.$tempDir);
-
 $environment = loadTestEnvironmentConfiguration();
 
 $configurator = new Configurator();

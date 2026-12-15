@@ -22,6 +22,7 @@ x-php-base:
         - ../:/app
         - ./containers/php/docker.conf:/etc/php/8.3/fpm/pool.d/www.conf
         - ./containers/php/ini/php.ini:/etc/php/8.3/fpm/conf.d/php.ini
+        - ./containers/php/ini/fpm.ini:/etc/php/8.3/fpm/conf.d/fpm.ini
         - ./containers/php/ini/php.ini:/etc/php/8.3/cli/conf.d/php.ini
 
 x-mysql-base:

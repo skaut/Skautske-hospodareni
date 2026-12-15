@@ -18,6 +18,12 @@ use const FILTER_VALIDATE_IP;
 
 final class MaintenanceMode
 {
+    /** Variables that let an allowed visitor into the application during maintenance, with the Tracy bar. */
+    public const DEBUG_BYPASS_VARIABLES = [
+        'APP_MAINTENANCE_BYPASS' => '1',
+        'TRACY_SHOW_BAR' => 'true',
+    ];
+
     /**
      * @param string[] $allowedIps
      */
@@ -116,15 +122,5 @@ final class MaintenanceMode
         $remoteAddress = $server['REMOTE_ADDR'] ?? '';
 
         return trim((string) $remoteAddress);
-    }
-
-    public static function enableDebugBypass(): void
-    {
-        putenv('APP_MAINTENANCE_BYPASS=1');
-        putenv('TRACY_SHOW_BAR=true');
-        $_ENV['APP_MAINTENANCE_BYPASS'] = '1';
-        $_ENV['TRACY_SHOW_BAR'] = 'true';
-        $_SERVER['APP_MAINTENANCE_BYPASS'] = '1';
-        $_SERVER['TRACY_SHOW_BAR'] = 'true';
     }
 }

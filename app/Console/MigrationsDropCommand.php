@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Console;
 
+use App\Environment;
 use Doctrine\DBAL\Exception;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -12,7 +13,6 @@ use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 
-use function getenv;
 use function sprintf;
 
 #[AsCommand(name: 'migrations:drop-all-tables-views', description: 'Drops all tables from the database')]
@@ -31,7 +31,7 @@ class MigrationsDropCommand extends Command
     /** @throws Exception */
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        $isTestingEnvironment = getenv('APP_ENV') === 'ci' || getenv('DB_TEST') === 'true';
+        $isTestingEnvironment = Environment::get('APP_ENV') === 'ci' || Environment::get('DB_TEST') === 'true';
 
         if (! $isTestingEnvironment && ! $input->getOption('force')) {
             $output->writeln('Cannot run on non testing environment without --force.');

@@ -24,7 +24,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
 
 Environment::load(dirname(__DIR__));
 
-if (! CronToken::isAuthorized((string) getenv('CRON_TOKEN_SHA256'), $_SERVER, $_POST)) {
+if (! CronToken::isAuthorized((string) Environment::get('CRON_TOKEN_SHA256'), $_SERVER, $_POST)) {
     http_response_code(403);
     echo "403 Forbidden\n";
 
