@@ -136,7 +136,7 @@ $showUnits bool - zobrazovat číslo jednotky
                         </th>
                     </tr>
                     </thead>
-                    {if !empty($participants)}
+                    <tbody data-participant-rows>
                         <tr n:foreach="$participants as $p" id='par-list-row-{$p->id}' data-pid='{$p->id}'>
                             <td n:if="$isAllowAnyAction" class="text-center participantCheckbox">
                                 <input n:name="participantIds:$p->id" class="participantCheckboxInput">
@@ -160,9 +160,14 @@ $showUnits bool - zobrazovat číslo jednotky
                                         title="Upravit účastníka">
                                     <i class="fi fi-rr-edit" aria-hidden="true"></i>
                                 </a>
-                                <a n:if="$isAllowParticipantDelete" n:href="remove! $p->id" class="btn btn-danger btn-sm ajax"><i class="fi fi-rr-trash" aria-hidden="true"></i></a>
+                                <a n:if="$isAllowParticipantDelete" n:href="remove! $p->id" class="btn btn-danger btn-sm ajax"
+                                        title="Odebrat účastníka" aria-label="Odebrat účastníka {$p->displayName}"
+                                        data-participant-remove data-name="{$p->displayName}"><i class="fi fi-rr-trash" aria-hidden="true"></i></a>
                             </td>
                         </tr>
+                        <tr data-participant-empty class="text-center" n:attr="hidden => !empty($participants)"><td colspan="5"><b>Nejsou vybráni žádní účastníci.</b></td></tr>
+                    </tbody>
+                    <tfoot n:if="!empty($participants)">
                         <tr>
                             {var $colspanHeader = 1+($isAllowAnyAction ?1:0)+($showUnits?1:0)+($isAllowDaysUpdate?1:0)}
                             <td colspan="{$colspanHeader}" class="b">Celkem: {= count($participants)} osob</td>
@@ -180,11 +185,25 @@ $showUnits bool - zobrazovat číslo jednotky
                                 {include footerFilling}
                             {/if}
                         </tr>
-                    {else}
-                        <tr class="text-center"><td colspan="5"><b>Nejsou vybráni žádní účastníci.</b></td></tr>
-                    {/if}
+                    </tfoot>
                 </table>
             </div>
+            {* Řádek pro neuložený přesun: osoba přidaná z výběru, nebo (přeškrtnutá) odebraný účastník. *}
+            {var $pendingColumns = 2 + ($showUnits ? 1 : 0) + ($isAllowDaysUpdate ? 1 : 0) + ($isAllowRepayment ? 1 : 0) + ($isAllowIsAccount ? 1 : 0)}
+            <template data-participant-pending-template>
+                <tr data-pending-person-id="">
+                    <td n:if="$isAllowAnyAction"></td>
+                    <td colspan="{$pendingColumns}">
+                        <span data-name></span>
+                        <small class="text-body-secondary ms-1" data-pending-label data-removed-text="odebrání neuloženo">neuloženo</small>
+                    </td>
+                    <td class="text-end">
+                        <button type="button" class="btn btn-light btn-sm" data-participant-pending-undo title="Vrátit do výběru">
+                            <i class="fi fi-rr-undo" aria-hidden="true"></i>
+                        </button>
+                    </td>
+                </tr>
+            </template>
         </div>
     {/form}
 {/snippet}
