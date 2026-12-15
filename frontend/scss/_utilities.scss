@@ -224,6 +224,13 @@ table.table a:not(.btn):hover {
   flex-shrink: 0;
 }
 
+// A flex-item <i> takes the body line-height and puts the glyph on the text baseline, 2–4px above the tile center; flex shrinks the <i> to the glyph's 1em box.
+.tile-icon > .fi,
+.tile-icon-sm > .fi,
+.help-sidebar-icon > .fi {
+  display: flex;
+}
+
 .tile-icon + div > .h5,
 .tile-icon-sm + div > .h5 {
   color: var(--tblr-body-color);
@@ -272,6 +279,7 @@ table.table a:not(.btn):hover {
   flex: 0 0 2.5rem;
   width: 2.5rem;
   height: 2.5rem;
+  font-size: 1rem; // same icon-to-tile ratio as .tile-icon-sm
 }
 
 .design-help-sidebar [data-help-toggle] {
