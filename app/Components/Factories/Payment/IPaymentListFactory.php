@@ -8,5 +8,5 @@ use App\Components\Payment\PaymentList;
 
 interface IPaymentListFactory
 {
-    public function create(int $groupId, bool $isEditable): PaymentList;
+    public function create(int $groupId, bool $isEditable, bool $isGroupOpen): PaymentList;
 }

@@ -1303,6 +1303,98 @@ JS);
         $I->seeNumberOfElements('//*[contains(text(), "Rozděleno z platby #'.$sourcePaymentId.'")]', 2);
     }
 
+    /** @group payment */
+    public function closedGroupDisablesPaymentChangesAndRefusesThem(): void
+    {
+        $I = $this->I;
+
+        $I->wantTo('see that payment changes are disabled in a closed group and refused when requested');
+
+        $groupId = $this->createSubtypePaymentGroup('event');
+        $paymentId = $I->haveInDatabase('pa_payment', [
+            'group_id' => $groupId,
+            'name' => 'Platba v uzavřené skupině',
+            'amount' => 25000,
+            'due_date' => ChronosDate::today()->addWeekdays(1)->format('Y-m-d'),
+            'variable_symbol' => '330010',
+            'constant_symbol' => null,
+            'note' => '',
+            'state' => 'preparing',
+        ]);
+
+        $I->amOnPage('/platby/skupiny/'.$groupId.'/platby');
+        $I->waitForElementVisible('[data-test="payment-group-detail-page"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        $I->clickStable('[data-test="payment-group-close"]');
+        $I->waitForElementVisible('[data-test="payment-group-open"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+
+        $I->seeElement('[data-test="payment-edit-action-'.$paymentId.'"][aria-disabled="true"]');
+        $I->seeElement('[data-test="payment-complete-action-'.$paymentId.'"][aria-disabled="true"]');
+        $I->dontSeeElement('a[data-test="payment-edit-action-'.$paymentId.'"]');
+        $I->dontSeeElement('a[data-test="payment-complete-action-'.$paymentId.'"]');
+
+        $I->amOnPage('/platby/skupiny/'.$groupId.'/platby?do=paymentDialog-open');
+        $I->waitForText('Skupina je uzavřená. Pro úpravy ji znovu otevřete.', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        $I->seeInDatabase('pa_payment', ['id' => $paymentId, 'state' => 'preparing']);
+    }
+
+    /** @group payment */
+    public function closedGroupRefusesPaymentInfoEmailDialogSignals(): void
+    {
+        $this->I->wantTo('see that a closed group refuses the signals of the payment info e-mail dialog');
+
+        [$groupId, $paymentId] = $this->haveClosedGroupWithPaymentWithoutVariableSymbol();
+
+        foreach (['generateVariableSymbolsAndSend', 'sendWithoutVariableSymbol'] as $signal) {
+            $this->seeClosedGroupRefusesSignal($groupId, $paymentId, 'paymentInfoEmailDialog-'.$signal.'&paymentInfoEmailDialog-paymentIds='.$paymentId);
+        }
+    }
+
+    /** @group payment */
+    public function closedGroupRefusesGenerateVsInAnyLetterCase(): void
+    {
+        $this->I->wantTo('see that a closed group refuses generating variable symbols, whatever the letter case of the signal');
+
+        [$groupId, $paymentId] = $this->haveClosedGroupWithPaymentWithoutVariableSymbol();
+
+        // Nette finds handler methods case-insensitively, so ?do=generateVs runs handleGenerateVs() too.
+        foreach (['generateVS', 'generateVs', 'GENERATEVS'] as $signal) {
+            $this->seeClosedGroupRefusesSignal($groupId, $paymentId, $signal);
+        }
+    }
+
+    /** @return array{int, int} group ID and ID of its payment without a variable symbol */
+    private function haveClosedGroupWithPaymentWithoutVariableSymbol(): array
+    {
+        $I = $this->I;
+        $groupId = $this->createSubtypePaymentGroup('event');
+        $payment = [
+            'group_id' => $groupId,
+            'amount' => 25000,
+            'due_date' => ChronosDate::today()->addWeekdays(1)->format('Y-m-d'),
+            'constant_symbol' => null,
+            'note' => '',
+            'state' => 'preparing',
+        ];
+        // With one VS in the group, generating VS would give the other payment the next one.
+        $I->haveInDatabase('pa_payment', ['name' => 'Platba s VS', 'variable_symbol' => '330020'] + $payment);
+        $paymentId = $I->haveInDatabase('pa_payment', ['name' => 'Platba bez VS', 'variable_symbol' => null] + $payment);
+
+        $I->amOnPage('/platby/skupiny/'.$groupId.'/platby');
+        $I->waitForElementVisible('[data-test="payment-group-detail-page"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        $I->clickStable('[data-test="payment-group-close"]');
+        $I->waitForElementVisible('[data-test="payment-group-open"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+
+        return [$groupId, $paymentId];
+    }
+
+    private function seeClosedGroupRefusesSignal(int $groupId, int $paymentId, string $signal): void
+    {
+        $I = $this->I;
+        $I->amOnPage('/platby/skupiny/'.$groupId.'/platby?do='.$signal);
+        $I->waitForText('Skupina je uzavřená. Pro úpravy ji znovu otevřete.', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        $I->seeInDatabase('pa_payment', ['id' => $paymentId, 'variable_symbol' => null]);
+    }
+
     private function haveBankAccount(string $name, string $source, ?string $token, string $number): int
     {
         return $this->I->haveInDatabase('pa_bank_account', [
