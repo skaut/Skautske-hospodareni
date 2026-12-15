@@ -28,6 +28,8 @@
                     </div>
                     <h5 class="card-title mt-2">Položky</h5>
                     {var $itemsCount = iterator_count($form['items']->getContainers())}
+                    {* Enter submits the browser's first submit button in the form; keep this hidden save button first so Enter does not press "Přidat další položku" or "Odebrat položku". *}
+                    <button type="submit" name="send" value="Uložit" class="visually-hidden" tabindex="-1" aria-hidden="true" n:if="$itemsCount > 0"></button>
                     {foreach $form['items']->getContainers() as $id => $item}
                         <div class="card mb-2">
                             <div class="card-body">
