@@ -278,7 +278,7 @@ class TravelService
         array $types,
         int $ownerId,
         string $unit,
-    ): void {
+    ): int {
         $vehicle = $this->findVehicleForCommand($vehicleId);
 
         $command = new Command(
@@ -297,6 +297,8 @@ class TravelService
         );
 
         $this->commands->save($command);
+
+        return $command->getId();
     }
 
     /** @param list<TransportType> $types */

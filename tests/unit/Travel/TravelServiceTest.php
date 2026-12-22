@@ -15,11 +15,13 @@ use Codeception\Test\Unit as UnitTest;
 use DateTimeImmutable;
 use Mockery as m;
 use Money\Money;
+use ReflectionProperty;
 
 class TravelServiceTest extends UnitTest
 {
     private const UNIT_ID = 10;
     private const VEHICLE_ID = 5;
+    private const COMMAND_ID = 42;
 
     public function testArchivedVehicleCannotBeUsedForNewCommand(): void
     {
@@ -54,9 +56,12 @@ class TravelServiceTest extends UnitTest
         $vehicles->shouldReceive('find')->with(self::VEHICLE_ID)->andReturn($this->createVehicle(false));
 
         $commands = m::mock(ICommandRepository::class);
-        $commands->shouldReceive('save')->once();
+        $commands->shouldReceive('save')->once()->andReturnUsing(static function (Command $command): void {
+            // Doctrine assigns the ID on flush; the mocked repository has to do it instead.
+            (new ReflectionProperty(Command::class, 'id'))->setValue($command, self::COMMAND_ID);
+        });
 
-        $this->createService($vehicles, $commands)->addCommand(
+        $commandId = $this->createService($vehicles, $commands)->addCommand(
             self::UNIT_ID,
             null,
             new Passenger('Frantisek Masa', '---', 'Brno'),
@@ -71,6 +76,8 @@ class TravelServiceTest extends UnitTest
             1,
             '',
         );
+
+        $this->assertSame(self::COMMAND_ID, $commandId);
     }
 
     /**

@@ -120,7 +120,8 @@ class TravelCest extends BaseAcceptanceCest
 
         // 7) Ověření (uprav dle app – flash zpráva / redirect / nadpis)
         $I->waitForText('Cestovní příkaz byl založen', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
-        $I->seeInCurrentUrl('/cestaky');
+        $I->seeInCurrentUrl('/cestaky/prikazy/');
+        $I->see($name);
     }
 
     protected function deleteTravelOrder(AcceptanceTester $I, string $name): void
