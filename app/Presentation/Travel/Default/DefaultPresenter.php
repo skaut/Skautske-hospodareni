@@ -69,11 +69,6 @@ final class DefaultPresenter extends TravelBasePresenter
         $grid->setDefaultFilter(['state' => Command::STATE_IN_PROGRESS], false);
         $grid->setDataSource(new DoctrineCollectionDataSource(new ArrayCollection($commands), 'id'));
 
-        $grid->addAction('detail', '', ':Travel:Command:detail')
-            ->setIcon('fi fi-rr-search')
-            ->setTitle('Detail')
-            ->setClass('btn btn-sm btn-primary');
-
         return $grid;
     }
 }
