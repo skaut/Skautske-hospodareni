@@ -44,7 +44,7 @@ final class CommandRepository implements ICommandRepository
             ->from(Command::class, 'c')
             ->where('c.ownerId = :userId')
             ->setParameter('userId', $userId)
-            ->orderBy('c.id', 'ASC');
+            ->orderBy('c.id', 'DESC');
 
         if ($readableUnitIds !== []) {
             $qb->orWhere('c.unitId IN (:readableUnitIds)')
@@ -73,7 +73,7 @@ final class CommandRepository implements ICommandRepository
             ->where('IDENTITY(c.vehicle) = :vehicleId')
             ->setParameter('vehicleId', $vehicleId)
             ->setParameter('userId', $userId)
-            ->orderBy('c.id', 'ASC');
+            ->orderBy('c.id', 'DESC');
 
         $visibility = $qb->expr()->orX('c.ownerId = :userId');
         if ($readableUnitIds !== []) {

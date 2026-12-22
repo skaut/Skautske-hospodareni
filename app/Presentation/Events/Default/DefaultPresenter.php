@@ -91,7 +91,7 @@ final class DefaultPresenter extends \App\Presentation\Events\BasePresenter
             ->setPlaceholder('Hledat podle názvu...');
 
         $grid->setDataSource(new EventListDataSource($this->queryBus));
-        $grid->setDefaultSort(['startDate' => 'ASC']);
+        $grid->setDefaultSort(['startDate' => DataGrid::SORT_DESC]);
 
         $grid->setDefaultFilter([
             'search' => '',

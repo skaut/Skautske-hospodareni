@@ -153,7 +153,9 @@ final class PaymentList extends BaseControl
                 $data = $dataSource->getData();
 
                 usort($data, function (Payment $a, Payment $b) use ($statePriority): int {
-                    return $statePriority[$a->getState()->toString()] <=> $statePriority[$b->getState()->toString()];
+                    // Inside one state the newest payment comes first.
+                    return $statePriority[$a->getState()->toString()] <=> $statePriority[$b->getState()->toString()]
+                        ?: $b->getId() <=> $a->getId();
                 });
 
                 return new DtoListDataSource($sort['state'] === DataGrid::SORT_ASC ? $data : array_reverse($data));
