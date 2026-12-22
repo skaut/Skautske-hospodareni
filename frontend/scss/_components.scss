@@ -119,6 +119,12 @@
   order: 1;
 }
 
+// A lone help toggle shares the title row, so both sit on the row's centre line.
+.page-heading > .card-body > h1:has(~ .page-heading-help-actions),
+.page-heading-help-actions {
+  align-self: center;
+}
+
 .page-heading > .card-body > :not(h1):not(.page-lead):not(.page-heading-actions) {
   flex: 1 0 100%;
   min-width: 0;
@@ -145,6 +151,12 @@
   color: var(--app-green);
   font-size: 1rem;
   cursor: pointer;
+}
+
+// The inherited line height adds space under the icon glyph and lifts it above the button's centre.
+.page-help-toggle > i {
+  display: flex;
+  line-height: 1;
 }
 
 .page-help-toggle:hover {
