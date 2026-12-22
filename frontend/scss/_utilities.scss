@@ -160,6 +160,11 @@ table.table a:not(.btn):hover {
     margin-left: 0;
     padding-right: 0.75rem;
   }
+
+  // Each sticky block is its own stacking layer, so later rows would paint over an open dropdown.
+  .datagrid .datagrid-actions-row .datagrid-row-actions:has(.dropdown-menu.show) {
+    z-index: 2;
+  }
 }
 
 @container (max-width: 36rem) {
