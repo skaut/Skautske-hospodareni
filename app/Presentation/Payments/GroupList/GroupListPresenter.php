@@ -160,11 +160,10 @@ final class GroupListPresenter extends PaymentsBasePresenter
 
         // Unlike createSimpleGrid() this grid keeps pagination, but it still needs the
         // search box rendered above the table (grid.latte only defines {block filters},
-        // which DataGrid renders solely through the outer filter row) and it must not
-        // remember filters in the session between visits.
+        // which DataGrid renders solely through the outer filter row).
         $grid->setOuterFilterRendering(true);
         $grid->setCollapsibleOuterFilters(false);
-        $grid->setRememberState(false);
+        $grid->rememberListState();
         $grid->setColumnReset(false);
 
         $grid->addColumnText('name', 'Název')
