@@ -50,7 +50,7 @@ class PaymentDashboardCest extends PaymentAcceptanceCest
 
         // Dlaždice „Platební skupiny“ i hlavička „Naposledy navštívené platební skupiny“.
         foreach (['[data-test="payments-card-groups"]', '[data-test="dashboard-payment-groups"]'] as $scope) {
-            $toggle = $scope.' [data-test="create-button-toggle"]';
+            $toggle = $scope.' [data-test="create-button-main"]';
 
             // Skutečný kurzor: menu nad kartou pod myší je přesně situace, kdy se dřív schovávalo.
             $I->click($toggle);
@@ -205,6 +205,8 @@ class PaymentDashboardCest extends PaymentAcceptanceCest
         $I->clickStable('[data-test="payment-nav-groups"]');
         $I->waitForText('Platební skupiny', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
         $I->clickStable('[data-test="create-button-main"]');
+        $I->waitForElementVisible('[data-test="create-button-menu"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        $I->clickStable('[data-test="create-button-item-general"]');
         $I->waitForElementVisible('[data-test="payment-group-form-page"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
         $I->waitForText('Nová platební skupina - Obecná', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
 

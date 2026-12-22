@@ -88,13 +88,31 @@ class PaymentCest extends PaymentAcceptanceCest
         $I->clickStable('[data-test="payment-nav-groups"]');
         $I->waitForElementVisible('[data-test="payments-groups-page"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
         $I->seeInCurrentUrl('/platby/skupiny');
-        $I->clickStable('[data-test="create-button-toggle"]');
+        $I->clickStable('[data-test="create-button-main"]');
         $I->waitForElementVisible('[data-test="create-button-menu"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
 
         Assert::assertSame(
             '/platby/registrace/nova',
             $I->grabAttributeFrom('[data-test="create-button-item-registration"]', 'href'),
         );
+    }
+
+    /** @group payment */
+    public function createButtonMainOpensTypeMenu(): void
+    {
+        $I = $this->I;
+
+        $I->wantTo('see the payment type choice when clicking the main create button');
+
+        $I->clickStable('[data-test="global-nav-payments"]');
+        $I->waitForElementVisible('[data-test="payments-page"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        $I->clickStable('[data-test="payment-nav-groups"]');
+        $I->waitForElementVisible('[data-test="payments-groups-page"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        $I->seeInCurrentUrl('/platby/skupiny');
+        $I->clickStable('[data-test="create-button-main"]');
+        $I->waitForElementVisible('[data-test="create-button-menu"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        $I->seeElement('[data-test="create-button-main"][aria-expanded="true"]');
+        $I->seeInCurrentUrl('/platby/skupiny');
     }
 
     /** @group payment */
@@ -284,7 +302,7 @@ class PaymentCest extends PaymentAcceptanceCest
         $I->waitForElementVisible('[data-test="payments-page"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
         $I->clickStable('[data-test="payment-nav-groups"]');
         $I->waitForText('Platební skupiny', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
-        $I->clickStable('[data-test="create-button-toggle"]');
+        $I->clickStable('[data-test="create-button-main"]');
         $I->waitForElementVisible('[data-test="create-button-menu"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
 
         Assert::assertSame('/platby/tabory', $I->grabAttributeFrom('[data-test="create-button-item-camp"]', 'href'));
