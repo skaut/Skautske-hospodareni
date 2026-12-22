@@ -6,8 +6,10 @@ namespace acceptance;
 
 use AcceptanceTester;
 use Cake\Chronos\ChronosDate;
+use Facebook\WebDriver\WebDriverKeys;
 use PHPUnit\Framework\Assert;
 
+use function json_encode;
 use function str_contains;
 use function uniqid;
 
@@ -42,10 +44,10 @@ class PaymentCest extends PaymentAcceptanceCest
 
         $I->amGoingTo('mark second payment as complete');
         $I->clickStable('[data-test="payment-complete-action-'.$secondPaymentId.'"]');
-        $I->waitForText('Dokončena', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        $I->waitForText('Dokončena', AcceptanceTester::ELEMENT_LOAD_TIMEOUT, '[data-test="payment-group-grid"] tbody');
 
-        $I->canSeeNumberOfElements('(//*[text()="Nezaplacena"])', 2);
-        $I->see('Dokončena');
+        $I->canSeeNumberOfElements('(//td[contains(@class, "col-state")]//*[text()="Nezaplacena"])', 2);
+        $I->see('Dokončena', '[data-test="payment-group-grid"] tbody');
 
         $I->wantTo('send payment email');
 
@@ -74,6 +76,44 @@ class PaymentCest extends PaymentAcceptanceCest
 
         $I->amGoingTo('close group');
         $I->clickStable('[data-test="payment-group-close"]');
+    }
+
+    /** @group payment */
+    public function filterPaymentsOfGroupByStateAndName(): void
+    {
+        $I = $this->I;
+        $page = $this->page;
+        $rows = '[data-test="payment-group-grid"] tbody tr.datagrid-data-row';
+        $stateFilter = '[data-test="payment-group-grid"] select[name="filter[state]"]';
+        $searchFilter = '[data-test="payment-group-grid"] input[name="filter[search]"]';
+
+        $I->wantTo('filter payments of a group by state and name');
+
+        $page->createGeneralPaymentGroup(uniqid('Filtr plateb ', true));
+        $page->addPayment('Platba Nováková', null, 100);
+        $page->addPayment('Platba Svoboda', null, 200);
+        $page->addPayment('Platba Dvořák', null, 300);
+        $completedPaymentId = $I->grabFromDatabase('pa_payment', 'id', ['name' => 'Platba Svoboda']);
+        $I->clickStable('[data-test="payment-complete-action-'.$completedPaymentId.'"]');
+        $I->waitForText('Dokončena', AcceptanceTester::ELEMENT_LOAD_TIMEOUT, '[data-test="payment-group-grid"] tbody');
+
+        $I->waitForElementVisible($stateFilter, AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        $I->seeElement($searchFilter);
+        $I->seeNumberOfElements($rows, 3);
+
+        $I->selectOption($stateFilter, 'Nezaplacena');
+        $I->waitForJS('return document.querySelectorAll('.json_encode($rows).').length === 2;', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        $I->dontSee('Platba Svoboda', '[data-test="payment-group-grid"] tbody');
+
+        $I->selectOption($stateFilter, 'Všechny');
+        $I->waitForJS('return document.querySelectorAll('.json_encode($rows).').length === 3;', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+
+        $I->fillFieldStable($searchFilter, 'nováková');
+        $I->pressKey($searchFilter, WebDriverKeys::ENTER);
+        $I->waitForJS('return document.querySelectorAll('.json_encode($rows).').length === 1;', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        $I->see('Platba Nováková', '[data-test="payment-group-grid"] tbody');
+
+        $I->seeNoHorizontalOverflowOnPhone('filtry plateb ve skupině');
     }
 
     /** @group payment */
