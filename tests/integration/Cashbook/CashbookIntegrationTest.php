@@ -435,11 +435,11 @@ class CashbookIntegrationTest extends IntegrationTest
         $this->assertSame('2', $cashbook->getChits()[3]->getBody()->getNumber()?->toString());
     }
 
-    public function testGeneratedSixCharacterChitNumberIsStored(): void
+    public function testGeneratedEightCharacterChitNumberIsStored(): void
     {
         $cashbook = new Cashbook(CashbookId::generate(), CashbookType::get(CashbookType::EVENT));
 
-        Helpers::addChitToCashbook($cashbook, '99999', PaymentMethod::CASH(), null, null, ChronosDate::yesterday());
+        Helpers::addChitToCashbook($cashbook, '9999999', PaymentMethod::CASH(), null, null, ChronosDate::yesterday());
         Helpers::addChitToCashbook($cashbook, null, PaymentMethod::CASH(), null, null, ChronosDate::today());
 
         $this->entityManager->persist($cashbook);
@@ -455,6 +455,6 @@ class CashbookIntegrationTest extends IntegrationTest
             static fn (Cashbook\Chit $chit): ?string => $chit->getBody()->getNumber()?->toString(),
             $stored->getChits(PaymentMethod::CASH()),
         );
-        $this->assertContains('100000', $numbers);
+        $this->assertContains('10000000', $numbers);
     }
 }
