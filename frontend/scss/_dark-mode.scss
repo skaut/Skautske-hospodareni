@@ -16,6 +16,12 @@
   --tblr-border-color: #34463d;
   --tblr-border-color-translucent: rgba(210, 229, 217, 0.12);
 
+  // White text on Tabler's dark secondary (#9ca3af) is 2.54:1, below AA 4.5:1.
+  // Grey badges keep the light-mode grey (#6b7280, 4.83:1) instead.
+  .badge.bg-secondary {
+    background-color: var(--tblr-gray-500) !important;
+  }
+
   .site-header {
     --tblr-navbar-bg: #315b35;
     --site-header-color: #f0f7f1;
