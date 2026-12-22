@@ -14,9 +14,9 @@ use function strtoupper;
 
 final class ChitNumber
 {
-    public const MAX_LENGTH = 6;
+    public const MAX_LENGTH = 8;
 
-    public const PATTERN = '^[a-zA-Z]{0,3}[0-9]{1,6}(/[0-9]{1,2})?$';
+    public const PATTERN = '^[a-zA-Z]{0,3}[0-9]{1,8}(/[0-9]{1,2})?$';
 
     private string $value;
 

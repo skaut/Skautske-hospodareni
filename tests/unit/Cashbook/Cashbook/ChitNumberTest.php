@@ -47,9 +47,9 @@ class ChitNumberTest extends Unit
     public function getInvalidNumbers(): array
     {
         return [
-            ['1234567', 'longer than 6 symbols'],
-            ['ABC1234', 'prefix and digits longer than 6 symbols'],
-            ['12345/1', 'split number longer than 6 symbols'],
+            ['123456789', 'longer than 8 symbols'],
+            ['ABC123456', 'prefix and digits longer than 8 symbols'],
+            ['1234567/1', 'split number longer than 8 symbols'],
             ['A', 'letters only'],
             ['1A', 'letter postfix'],
             ['', 'empty number'],
@@ -67,9 +67,10 @@ class ChitNumberTest extends Unit
         return [
             ['12345'],
             ['123456'],
-            ['V12345'],
-            ['ABC123'],
-            ['1234/5'],
+            ['12345678'],
+            ['V1234567'],
+            ['ABC12345'],
+            ['123456/7'],
             ['1'],
             ['ABC1'],
             ['A1'],
