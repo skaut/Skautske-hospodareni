@@ -8,6 +8,7 @@ use AcceptanceTester;
 use Cake\Chronos\ChronosDate;
 use PHPUnit\Framework\Assert;
 
+use function count;
 use function str_contains;
 use function uniqid;
 
@@ -74,6 +75,37 @@ class PaymentCest extends PaymentAcceptanceCest
 
         $I->amGoingTo('close group');
         $I->clickStable('[data-test="payment-group-close"]');
+    }
+
+    /** @group payment */
+    public function deletePaymentGroupRedirectsToGroupListWithFlash(): void
+    {
+        $I = $this->I;
+        $groupName = uniqid('Mazaná skupina ', true);
+
+        $I->wantTo('delete a closed payment group and land on the group list with a flash');
+        $this->createGeneralPaymentGroup($groupName);
+        $groupId = $I->grabFromDatabase('pa_group', 'id', ['name' => $groupName]);
+        $I->clickStable('[data-test="payment-group-close"]');
+        $I->waitForText('Znovu otevřít', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        $I->clickStable('[data-test="payment-group-remove"]');
+        $I->waitForElementVisible('.modal .modal-footer .btn-danger', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+
+        // The template renders the footer button itself, so ModalExtension must not add a cloned submit input.
+        $clonedSubmitInputs = count($I->grabMultiple('.modal .modal-footer input[type="submit"]'));
+        $deleteButtons = count($I->grabMultiple('.modal .btn-danger'));
+        $I->makeScreenshot('remove-group-dialog-1440');
+        $I->resizeWindow(375, 900);
+        $I->makeScreenshot('remove-group-dialog-375');
+        $I->resizeWindow(1440, 900);
+
+        $I->clickStable('.modal .modal-footer .btn-danger', waitForOverlays: false);
+        $I->waitForText('Skupina plateb byla odstraněna', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        $I->makeScreenshot('remove-group-after-delete');
+        $I->seeCurrentUrlMatches('~^/platby/skupiny(?:\?.*)?$~');
+        $I->dontSeeInDatabase('pa_group', ['id' => $groupId]);
+        Assert::assertSame(0, $clonedSubmitInputs, 'ModalExtension cloned a submit input into the dialog footer.');
+        Assert::assertSame(1, $deleteButtons, 'The dialog has more than one delete button.');
     }
 
     /** @group payment */

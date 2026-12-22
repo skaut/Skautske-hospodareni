@@ -47,7 +47,7 @@ final class RemoveGroupDialog extends Dialog
         $form = new BaseForm();
 
         $form->addSubmit('delete', 'Smazat')
-            ->setHtmlAttribute('class', 'btn btn-danger');
+            ->setHtmlAttribute('class', 'ajax btn btn-danger');
 
         $form->onSuccess[] = function (): void {
             if (! $this->isAllowed) {
@@ -56,8 +56,9 @@ final class RemoveGroupDialog extends Dialog
 
             $this->commandBus->handle(new RemoveGroup($this->groupId));
 
-            $this->flashMessage('Skupina plateb byla odstraněna', 'success');
-            $this->getPresenter()->redirect('default');
+            // The group page is gone after delete; the list is the page the user can still open.
+            $this->getPresenter()->flashMessage('Skupina plateb byla odstraněna', 'success');
+            $this->getPresenter()->redirect(':Payments:GroupList:default');
         };
 
         return $form;
