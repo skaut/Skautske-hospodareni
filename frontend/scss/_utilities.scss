@@ -126,32 +126,44 @@ table.table a:not(.btn):hover {
   }
 }
 
-@container (max-width: 68.75rem) {
-  .datagrid .datagrid-actions-row {
+// Inline actions column: only as wide as its buttons, spare width goes to the data columns.
+.datagrid .datagrid-data-row > .datagrid-actions-cell,
+.datagrid .table > thead > tr > th:is(.col-action, .col-actions, .datagrid-actions-header) {
+  width: 1%;
+  white-space: nowrap;
+}
+
+// Stacked action rows: always on narrow containers, and on wider ones only when the
+// table would overflow with the inline actions column (see datagridStackedActions.ts),
+// so narrow grids such as /akce keep their buttons in the row.
+@mixin datagrid-stacked-actions($scope) {
+  #{$scope} .datagrid-actions-row {
     display: table-row;
   }
 
-  .datagrid .datagrid-data-row > .datagrid-actions-cell,
-  .datagrid .datagrid-actions-header,
-  .datagrid .table thead .col-actions {
+  #{$scope} .datagrid-data-row > .datagrid-actions-cell,
+  #{$scope} .datagrid-actions-header,
+  #{$scope} .table thead .col-action,
+  #{$scope} .table thead .col-actions {
     display: none;
   }
 
-  .datagrid .datagrid-data-row:has(+ .datagrid-actions-row) > * {
+  #{$scope} .datagrid-data-row:has(+ .datagrid-actions-row) > * {
     border-bottom-width: 0;
     padding-bottom: 0;
   }
 
-  .datagrid .datagrid-actions-row > * {
+  #{$scope} .datagrid-actions-row > * {
     border-top-width: 0;
-    padding: 0.25rem 0 0;
+    // Equal top and bottom spacing keeps the stacked buttons centred in their row.
+    padding: 0.5rem 0;
     text-align: right;
   }
 
   // The action cell spans the whole (scrollable) table width, so anchoring the buttons
   // with a sticky right offset lands them past the scrollport by the cell padding.
   // Give the block the scrollport width instead and right-align inside it.
-  .datagrid .datagrid-actions-row .datagrid-row-actions {
+  #{$scope} .datagrid-actions-row .datagrid-row-actions {
     position: sticky;
     left: 0;
     z-index: 1;
@@ -160,7 +172,21 @@ table.table a:not(.btn):hover {
     margin-left: 0;
     padding-right: 0.75rem;
   }
+
+  #{$scope} .table-hover > tbody > .datagrid-data-row:hover > *,
+  #{$scope} .table-hover > tbody > .datagrid-data-row:has(+ .datagrid-actions-row:hover) > *,
+  #{$scope} .table-hover > tbody > .datagrid-data-row:hover + .datagrid-actions-row > *,
+  #{$scope} .table-hover > tbody > .datagrid-actions-row:hover > * {
+    --tblr-table-color-state: var(--tblr-table-hover-color);
+    --tblr-table-bg-state: var(--tblr-table-hover-bg);
+  }
 }
+
+@container (max-width: 575.98px) {
+  @include datagrid-stacked-actions('.datagrid');
+}
+
+@include datagrid-stacked-actions('.datagrid .table-responsive.datagrid-actions-stacked');
 
 @container (max-width: 36rem) {
   .datagrid .datagrid-actions-row .btn {
@@ -173,16 +199,6 @@ table.table a:not(.btn):hover {
 
   .datagrid .datagrid-actions-row .datagrid-row-actions {
     gap: 0.25rem;
-  }
-}
-
-@container (max-width: 68.75rem) {
-  .datagrid .table-hover > tbody > .datagrid-data-row:hover > *,
-  .datagrid .table-hover > tbody > .datagrid-data-row:has(+ .datagrid-actions-row:hover) > *,
-  .datagrid .table-hover > tbody > .datagrid-data-row:hover + .datagrid-actions-row > *,
-  .datagrid .table-hover > tbody > .datagrid-actions-row:hover > * {
-    --tblr-table-color-state: var(--tblr-table-hover-color);
-    --tblr-table-bg-state: var(--tblr-table-hover-bg);
   }
 }
 
