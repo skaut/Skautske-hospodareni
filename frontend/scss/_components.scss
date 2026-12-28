@@ -734,9 +734,25 @@ fieldset:disabled label {
   margin: 0 auto;
 }
 
+.mass-add-unit-filter__menu {
+  max-width: calc(100vw - 2rem);
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.mass-add-unit-filter__menu .dropdown-item {
+  white-space: normal;
+}
+
 @media (max-width: 767.98px) {
   .payment-mass-add__back,
+  .mass-add-unit-filter__toggle,
   .mass-add-form__actions .btn {
+    min-height: 2.75rem;
+  }
+
+  .mass-add-paginator .page-link {
+    min-width: 2.75rem;
     min-height: 2.75rem;
   }
 

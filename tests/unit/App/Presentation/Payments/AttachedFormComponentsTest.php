@@ -25,6 +25,7 @@ use App\Model\Payment\Group\SkautisEntity;
 use App\Model\Payment\Group\Type;
 use App\Model\Payment\PaymentService;
 use App\Model\Payment\ReadModel\Queries\EventParticipantsWithoutPaymentQuery;
+use App\Model\Payment\ReadModel\Queries\MemberEmailsQuery;
 use App\Model\Payment\ReadModel\Queries\NextVariableSymbolSequenceQuery;
 use App\Model\Payment\ReadModel\Queries\RegistrationWithoutGroupQuery;
 use App\Model\Payment\Repositories\IGroupRepository;
@@ -43,7 +44,9 @@ use Component\Forms\DateControl;
 use DateTimeImmutable;
 use Latte\Engine;
 use Mockery;
+use Nette\Application\Request as ApplicationRequest;
 use Nette\Application\UI\Control;
+use Nette\Application\UI\Presenter;
 use Nette\Bridges\ApplicationLatte\DefaultTemplate;
 use Nette\Forms\Controls\TextInput;
 use Nette\Http\Request;
@@ -53,6 +56,7 @@ use Nette\Http\UrlScript;
 use Nette\Utils\FileSystem;
 use ReflectionProperty;
 
+use function range;
 use function sys_get_temp_dir;
 
 /**
@@ -129,8 +133,14 @@ final class AttachedFormComponentsTest extends Unit
                 new VariableSymbolCollisionChecker(Mockery::mock(IPaymentRepository::class), Mockery::mock(InvoiceRepository::class)),
             ));
 
+        $queryBus = Mockery::mock(QueryBus::class);
+        $queryBus->shouldReceive('handle')
+            ->once()
+            ->withArgs(static fn (object $query): bool => $query instanceof MemberEmailsQuery && $query->getMemberId() === self::PERSON_ID)
+            ->andReturn([]);
+
         $presenter = new RegistrationAddMembersPresenter($formFactory, $payments);
-        $this->preparePresenter($presenter, Mockery::mock(QueryBus::class));
+        $this->preparePresenter($presenter, $queryBus);
         (new ReflectionProperty(RegistrationAddMembersPresenter::class, 'readUnits'))->setValue($presenter, [self::UNIT_ID => 'Oddíl']);
 
         $presenter->actionDefault(self::GROUP_ID);
@@ -150,6 +160,67 @@ final class AttachedFormComponentsTest extends Unit
         $note = $person['note'];
         self::assertInstanceOf(TextInput::class, $note);
         self::assertSame('1x STS', $note->getValue());
+    }
+
+    /** Lidé s registrací zdarma nesmí zabírat místo na stránce a e-maily se načítají jen zobrazeným osobám. */
+    public function testRegistrationPagesCountOnlyPersonsWhoPayAndCanBeFilteredByUnit(): void
+    {
+        $registered = [];
+        for ($id = 1; $id <= 50; ++$id) {
+            $registered[$id] = $this->registrationPerson($id, 'Zdarma '.$id, '0.0000', '0.0000');
+        }
+        for ($id = 51; $id <= 110; ++$id) {
+            $registered[$id] = $this->registrationPerson($id, 'Platící '.$id, '800.0000', '0.0000');
+        }
+        $registered[111] = ['ID_Unit' => 1, 'Unit' => 'Středisko'] + $this->registrationPerson(111, 'Žák Jan', '800.0000', '0.0000');
+
+        self::assertSame(range(51, 100), $this->getShownRegistrationPersonIds($registered, null, 1));
+        self::assertSame(range(101, 111), $this->getShownRegistrationPersonIds($registered, null, 2));
+        self::assertSame([111], $this->getShownRegistrationPersonIds($registered, 1, 1));
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $registered
+     *
+     * @return list<int>
+     */
+    private function getShownRegistrationPersonIds(array $registered, ?int $filterUnitId, int $page): array
+    {
+        $payments = Mockery::mock(PaymentService::class);
+        $payments->shouldReceive('getGroup')->andReturn($this->group());
+        $payments->shouldReceive('getPersonsFromRegistrationWithoutPayment')->andReturn($registered);
+
+        $formFactory = Mockery::mock(IMassAddFormFactory::class);
+        $formFactory->shouldReceive('create')->andReturn(new MassAddForm(
+            self::GROUP_ID,
+            $payments,
+            Mockery::mock(CommandBus::class),
+            Mockery::mock(IGroupRepository::class),
+            new VariableSymbolCollisionChecker(Mockery::mock(IPaymentRepository::class), Mockery::mock(InvoiceRepository::class)),
+        ));
+
+        $personIds = [];
+        $queryBus = Mockery::mock(QueryBus::class);
+        $queryBus->shouldReceive('handle')->andReturnUsing(static function (MemberEmailsQuery $query) use (&$personIds): array {
+            $personIds[] = $query->getMemberId();
+
+            return [];
+        });
+
+        $presenter = new RegistrationAddMembersPresenter($formFactory, $payments);
+        $this->preparePresenter($presenter, $queryBus);
+        (new ReflectionProperty(RegistrationAddMembersPresenter::class, 'readUnits'))->setValue($presenter, [self::UNIT_ID => 'Oddíl']);
+        $presenter->actionDefault(self::GROUP_ID, $filterUnitId, $page);
+
+        $form = $presenter['form']['form'];
+        self::assertInstanceOf(BaseForm::class, $form);
+        $persons = $form['persons'];
+        self::assertInstanceOf(BaseContainer::class, $persons);
+        foreach ($personIds as $personId) {
+            self::assertNotNull($persons->getComponent('person'.$personId, false));
+        }
+
+        return $personIds;
     }
 
     public function testRegistrationGroupFormIsPrefilledAfterAttaching(): void
@@ -212,6 +283,7 @@ final class AttachedFormComponentsTest extends Unit
         $this->session = (new Session($request, $response))->setSavePath($sessionSavePath);
         $presenter->injectPrimary($request, $response, session: $this->session);
 
+        (new ReflectionProperty(Presenter::class, 'request'))->setValue($presenter, new ApplicationRequest('Payments:Test', 'GET'));
         (new ReflectionProperty(BasePresenter::class, 'queryBus'))->setValue($presenter, $queryBus);
         (new ReflectionProperty(BaseSectionPresenter::class, 'unitId'))->setValue($presenter, new UnitId(self::UNIT_ID));
         (new ReflectionProperty(BaseSectionPresenter::class, 'isEditable'))->setValue($presenter, true);
@@ -238,7 +310,7 @@ final class AttachedFormComponentsTest extends Unit
         );
     }
 
-    /** @return array{ID_Person: int, Person: string, AmountTotal: string, AmountServices: string, emails: list<never>} */
+    /** @return array{ID_Person: int, Person: string, AmountTotal: string, AmountServices: string} */
     private function registrationPerson(int $personId, string $name, string $amountTotal, string $amountServices): array
     {
         return [
@@ -246,7 +318,6 @@ final class AttachedFormComponentsTest extends Unit
             'Person' => $name,
             'AmountTotal' => $amountTotal,
             'AmountServices' => $amountServices,
-            'emails' => [],
         ];
     }
 

@@ -1,0 +1,27 @@
+{varType Nette\Utils\Paginator $paginator}
+{varType string $label}
+
+<div class="d-flex flex-wrap gap-2 align-items-center justify-content-between my-3" data-test="mass-add-paginator">
+    <div class="small text-body-secondary">
+        Zobrazeno {$paginator->getFirstItemOnPage()}–{$paginator->getLastItemOnPage()} z {$paginator->getItemCount()} osob.
+        {if $paginator->getPageCount() > 1}
+            Výběr platí jen pro tuto stránku. Než přejdete na další, přidejte platby vybraným osobám.
+        {/if}
+    </div>
+    <nav n:if="$paginator->getPageCount() > 1" aria-label="{$label}">
+        <ul class="pagination flex-wrap mb-0 mass-add-paginator">
+            <li n:if="!$paginator->isFirst()" class="page-item">
+                <a n:href="this page => $paginator->getPage() - 1" class="page-link" rel="prev">Předchozí</a>
+            </li>
+            {for $number = $paginator->getFirstPage(); $number <= $paginator->getLastPage(); $number++}
+                <li n:class="page-item, $number === $paginator->getPage() ? active">
+                    <a n:href="this page => $number" class="page-link" aria-label="Stránka {$number}"
+                            n:attr="aria-current => $number === $paginator->getPage() ? page : null">{$number}</a>
+                </li>
+            {/for}
+            <li n:if="!$paginator->isLast()" class="page-item">
+                <a n:href="this page => $paginator->getPage() + 1" class="page-link" rel="next" data-test="mass-add-paginator-next">Další</a>
+            </li>
+        </ul>
+    </nav>
+</div>

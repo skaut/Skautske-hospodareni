@@ -88,6 +88,11 @@ class MassAddForm extends BaseControl
         return $form;
     }
 
+    public static function getPersonContainerName(int $personId): string
+    {
+        return 'person'.$personId;
+    }
+
     /** @param MemberEmail[] $emails */
     public function addPerson(int $id, array $emails, string $name, ?\Money\Money $amount = null, string $note = '', string $variableSymbol = '', ?ChronosDate $dueDate = null): void
     {
@@ -98,7 +103,7 @@ class MassAddForm extends BaseControl
         if (! ($defaultAmount instanceof TextBase && $persons instanceof BaseContainer)) {
             throw new LogicException('Assertion failed.');
         }
-        $container = $persons->addContainer('person'.$id);
+        $container = $persons->addContainer(self::getPersonContainerName($id));
 
         $selected = $container->addCheckbox('selected')
             ->setHtmlAttribute('data-mass-add-person-selection', '');

@@ -6,12 +6,12 @@ namespace App\Presentation\Payments\EventAddParticipants;
 
 use App\Components\Factories\Payment\IMassAddFormFactory;
 use App\Components\Payment\MassAddForm;
-use App\Model\DTO\Participant\Participant;
 use App\Model\Payment\PaymentService;
 use App\Model\Payment\ReadModel\Queries\EventParticipantsWithoutPaymentQuery;
-use App\Model\Payment\ReadModel\Queries\MemberEmailsQuery;
 use App\Presentation\Payments\PaymentsBasePresenter as BasePresenter;
 use LogicException;
+
+use function array_map;
 
 final class EventAddParticipantsPresenter extends BasePresenter
 {
@@ -22,8 +22,11 @@ final class EventAddParticipantsPresenter extends BasePresenter
         parent::__construct();
     }
 
-    /** @param int $id ID of payment group */
-    public function actionDefault(int $id): void
+    /**
+     * @param int      $id           ID of payment group
+     * @param int|null $filterUnitId only participants of this unit
+     */
+    public function actionDefault(int $id, ?int $filterUnitId = null, int $page = 1): void
     {
         $group = $this->model->getGroup($id);
 
@@ -40,22 +43,16 @@ final class EventAddParticipantsPresenter extends BasePresenter
             throw new LogicException('Assertion failed.');
         }
 
-        foreach ($participants as $participant) {
-            if (! $participant instanceof Participant) {
-                throw new LogicException('Assertion failed.');
-            }
-            $amount = $participant->getPayment();
-            $form->addPerson(
-                $participant->getPersonId(),
-                $this->queryBus->handle(new MemberEmailsQuery($participant->getPersonId())),
-                $participant->getDisplayName(),
-                $amount->isZero() ? null : $amount,
-            );
-        }
+        $list = $this->createMassAddPersonList(
+            array_map($this->createMassAddPersonFromParticipant(...), $participants),
+            $page,
+            $filterUnitId,
+        );
+        $this->addPersonsToMassAddForm($form, $list);
 
         $this->template->setParameters([
             'group' => $group,
-            'showForm' => $participants !== [],
+            'personList' => $list,
         ]);
     }
 

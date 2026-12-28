@@ -6,14 +6,13 @@ namespace App\Presentation\Payments\CampAddParticipants;
 
 use App\Components\Factories\Payment\IMassAddFormFactory;
 use App\Components\Payment\MassAddForm;
+use App\Components\Payment\MassAddPerson;
 use App\Model\Cashbook\ReadModel\Queries\CampParticipantListQuery;
 use App\Model\DTO\Participant\Participant;
 use App\Model\DTO\Payment\Group;
 use App\Model\Event\Exception\CampInvitationNotFound;
 use App\Model\Event\SkautisCampId;
 use App\Model\Payment\PaymentService;
-use App\Model\Payment\ReadModel\Queries\MemberEmailsQuery;
-use App\Model\Unit\ReadModel\Queries\UnitQuery;
 use App\Model\Utils\MoneyFactory;
 use App\Presentation\Payments\PaymentsBasePresenter as BasePresenter;
 use LogicException;
@@ -30,7 +29,8 @@ final class CampAddParticipantsPresenter extends BasePresenter
         parent::__construct();
     }
 
-    public function actionDefault(int $id): void
+    /** @param int|null $filterUnitId only participants of this unit */
+    public function actionDefault(int $id, ?int $filterUnitId = null, int $page = 1): void
     {
         $group = $this->model->getGroup($id);
 
@@ -68,35 +68,35 @@ final class CampAddParticipantsPresenter extends BasePresenter
             fn (Participant $p) => ! in_array($p->getPersonId(), $personsWithPayment, true),
         );
 
+        $persons = [];
         foreach ($participantsWithoutPayment as $p) {
+            $person = $this->createMassAddPersonFromParticipant($p);
             $participantPaymentDetail = $participantPaymentDetails[$p->getPersonId()] ?? null;
-            if ($participantPaymentDetail) {
-                $paymentNote = $participantPaymentDetail->getPaymentNote();
-                $variableSymbol = $participantPaymentDetail->getVariableSymbol();
-                $dueDate = $participantPaymentDetail->getPaymentTerm();
-                $amount = $p->getPayment()->isZero() ? MoneyFactory::fromDecimal((string) $participantPaymentDetail->getPrice()) : $p->getPayment();
-            } else {
-                $paymentNote = '';
-                $variableSymbol = '';
-                $dueDate = null;
-                $amount = $p->getPayment()->isZero() ? null : $p->getPayment();
+            if ($participantPaymentDetail === null) {
+                $persons[] = $person;
+
+                continue;
             }
 
-            $form->addPerson(
-                $p->getPersonId(),
-                $this->queryBus->handle(new MemberEmailsQuery($p->getPersonId())),
-                $p->getDisplayName(),
-                $amount === null || $amount->isZero() ? null : $amount,
-                $paymentNote ?? '',
-                $variableSymbol ?? '',
-                $dueDate,
+            $amount = $person->amount ?? MoneyFactory::fromDecimal((string) $participantPaymentDetail->getPrice());
+            $persons[] = new MassAddPerson(
+                $person->id,
+                $person->name,
+                $person->unitId,
+                $person->unitName,
+                $amount->isZero() ? null : $amount,
+                $participantPaymentDetail->getPaymentNote() ?? '',
+                $participantPaymentDetail->getVariableSymbol() ?? '',
+                $participantPaymentDetail->getPaymentTerm(),
             );
         }
 
+        $list = $this->createMassAddPersonList($persons, $page, $filterUnitId);
+        $this->addPersonsToMassAddForm($form, $list);
+
         $this->template->setParameters([
-            'unit' => $this->queryBus->handle(new UnitQuery($this->getCurrentUnitId()->toInt())),
             'group' => $group,
-            'showForm' => $participants !== [],
+            'personList' => $list,
         ]);
     }
 

@@ -33,6 +33,7 @@ final class ParticipantFactory
             $participant->getPayment(),
             $participant->getCategory(),
             $participant->getUnitId() === null,
+            $participant->getUnitId(),
         );
     }
 }

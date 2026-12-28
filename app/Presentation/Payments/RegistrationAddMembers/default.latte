@@ -1,12 +1,15 @@
+{varType App\Model\DTO\Payment\Group $group}
+{varType App\Components\Payment\MassAddPersonList $personList}
+
 {block content}
-<div>
+<div data-test="registration-mass-add-page">
     <div class="card page-heading">
         <div class="card-body">
             <h1 n:inner-block="title" class="h3 mb-2">Přidat osoby z registrace</h1>
-            {include pageLead, default: 'Členové, kteří už mají v této skupině platbu, nejsou zobrazeni. U každé osoby lze vybrat libovolný e-mail pomocí stisknuté klávesy CTRL.', class: 'mb-3'}
+            {include pageLead, default: 'Členové, kteří už mají v této skupině platbu nebo mají registraci zdarma, nejsou zobrazeni. U každé osoby lze vybrat libovolný e-mail pomocí stisknuté klávesy CTRL.', class: 'mb-3'}
             <div class="page-heading-actions d-flex flex-wrap gap-2 align-items-center">
-                <a n:href="default $group->id" class="btn btn-outline-secondary btn-sm">
-                    <i class="fi fi-rr-arrow-left" aria-hidden="true"></i> {$group->name}
+                <a n:href=":Payments:Payment:default $group->id" class="btn btn-light btn-sm payment-mass-add__back">
+                    <i class="fi fi-rr-arrow-left" aria-hidden="true"></i> Zpět na {$group->name}
                 </a>
             </div>
         </div>
@@ -14,10 +17,12 @@
 
     <section class="card">
         <div class="card-body">
-            <h3 class="h5 mb-3">{$unitName}</h3>
-            {if $showForm}
-                <p class="text-body-secondary small">Z výkonostních důvodů je zobrazeno pouze prvních 50 osob.</p>
+            {include '../massAddUnitFilter.latte', personList: $personList}
+
+            {if $personList->persons !== []}
+                {include '../massAddPaginator.latte', paginator: $personList->paginator, label: 'Stránky seznamu osob nad formulářem'}
                 {control form}
+                {include '../massAddPaginator.latte', paginator: $personList->paginator, label: 'Stránky seznamu osob pod formulářem'}
             {else}
                 <div class="empty-state">
                     <i class="fi fi-rr-clipboard-check" aria-hidden="true"></i>

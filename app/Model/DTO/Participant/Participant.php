@@ -54,6 +54,7 @@ class Participant
         Payment $payment,
         private ?string $category,
         private bool $isNonMember,
+        private ?int $unitId = null,
     ) {
         $this->paymentObj = $payment;
     }
@@ -116,6 +117,11 @@ class Participant
     public function getState(): string
     {
         return $this->state;
+    }
+
+    public function getUnitId(): ?int
+    {
+        return $this->unitId;
     }
 
     public function getUnit(): string

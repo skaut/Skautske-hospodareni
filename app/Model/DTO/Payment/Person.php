@@ -6,8 +6,7 @@ namespace App\Model\DTO\Payment;
 
 class Person
 {
-    /** @param MemberEmail[] $emails */
-    public function __construct(private int $id, private string $name, private array $emails)
+    public function __construct(private int $id, private string $name)
     {
     }
 
@@ -19,11 +18,5 @@ class Person
     public function getName(): string
     {
         return $this->name;
-    }
-
-    /** @return MemberEmail[] */
-    public function getEmails(): array
-    {
-        return $this->emails;
     }
 }

@@ -1,3 +1,5 @@
+{varType App\Components\Payment\MassAddPersonList $personList}
+
 {block content}
 <div data-test="payment-mass-add-page">
     <div class="card page-heading">
@@ -16,12 +18,12 @@
         <div class="card-body">
             <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
                 <div class="dropdown">
-                    <button class="btn btn-light btn-sm dropdown-toggle" type="button" id="unitDropdown" data-bs-toggle="dropdown"
-                            aria-haspopup="true" aria-expanded="false">
+                    <button class="btn btn-light btn-sm dropdown-toggle mass-add-unit-filter__toggle" type="button" id="unitDropdown" data-bs-toggle="dropdown"
+                            aria-haspopup="true" aria-expanded="false" data-test="mass-add-unit-filter">
                         <i class="fi fi-rr-eye" aria-hidden="true"></i> {$unitPairs[$unitId]}
                     </button>
-                    <div class="dropdown-menu" aria-labelledby="unitDropdown">
-                        <a n:href="this directMemberOnly => !$directMemberOnly" class="dropdown-item" data-unit-member-scope-toggle-link>
+                    <div class="dropdown-menu mass-add-unit-filter__menu" aria-labelledby="unitDropdown">
+                        <a n:href="this directMemberOnly => !$directMemberOnly, page => 1" class="dropdown-item" data-unit-member-scope-toggle-link>
                             <span class="form-check-inline">
                                 <input type="checkbox" n:attr="[checked => !$directMemberOnly]" class="form-check-input"
                                        aria-label="Včetně podjednotek" data-unit-member-scope-toggle
@@ -30,7 +32,7 @@
                             </span>
                         </a>
                         <div class="dropdown-divider"></div>
-                        <a n:foreach="$unitPairs as $pairUnitId => $label" n:href="this unitId => $pairUnitId" class="dropdown-item">{$label}</a>
+                        <a n:foreach="$unitPairs as $pairUnitId => $label" n:href="this unitId => $pairUnitId, page => 1" class="dropdown-item">{$label}</a>
                     </div>
                     <div class="small text-body-secondary ms-1">
                         {if $directMemberOnly}bez členů podjednotek{else}<strong>včetně členů podjednotek</strong>{/if}
@@ -38,8 +40,10 @@
                 </div>
             </div>
 
-            {if $showForm}
+            {if $personList->persons !== []}
+                {include '../massAddPaginator.latte', paginator: $personList->paginator, label: 'Stránky seznamu osob nad formulářem'}
                 {control massAddForm}
+                {include '../massAddPaginator.latte', paginator: $personList->paginator, label: 'Stránky seznamu osob pod formulářem'}
             {else}
                 <div class="border border-dashed rounded-3 p-3 text-body-secondary">
                     Nejsou dostupné žádné osoby, které by neměly založenou platbu.
