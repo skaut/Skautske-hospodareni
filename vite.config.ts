@@ -15,7 +15,7 @@ export default defineConfig(({ mode }) => ({
         manifest: 'dist/.vite/manifest.json',
         sourcemap: mode === 'development',
         minify: mode !== 'development',
-        rollupOptions: {
+        rolldownOptions: {
             input: [
                 resolve(import.meta.dirname, 'frontend/app.ts'),
                 resolve(import.meta.dirname, 'frontend/sw/serviceWorker.ts'),
