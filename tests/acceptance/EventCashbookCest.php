@@ -81,6 +81,8 @@ class EventCashbookCest extends BaseAcceptanceCest
         $this->I->fillField('Název akce', $this->eventName);
         $this->I->fillField('Od', $today);
         $this->I->click('//body'); // close datepicker
+        // The datepicker must rewrite the date to the format of the server, otherwise the day and month may get swapped.
+        $this->I->seeInField('Od', date('d.m.Y'));
 
         $this->I->fillField('Do', $today);
 

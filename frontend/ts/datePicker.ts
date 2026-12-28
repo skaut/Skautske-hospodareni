@@ -1,6 +1,14 @@
 import moment from 'moment';
 import Pikaday from 'pikaday';
 
+const DATE_FORMAT = 'DD.MM.YYYY';
+
+function parseDate(value: string): Date | null {
+    const date = moment(value, DATE_FORMAT);
+
+    return date.isValid() ? date.toDate() : null;
+}
+
 export function initializeDatePicker(element: HTMLElement): void {
     if (element.dataset.datePickerInitialized === 'true') {
         return;
@@ -18,7 +26,11 @@ export function initializeDatePicker(element: HTMLElement): void {
             previousMonth: '<-',
             nextMonth: '->',
         },
-        format: 'DD.MM.YYYY',
+        format: DATE_FORMAT,
+        // Pikaday finds moment only through an optional require(), which depends on the bundler. Without moment it
+        // reads and writes dates in the English format and the server rejects them or swaps the day and month.
+        parse: parseDate,
+        toString: (date: Date): string => moment(date).format(DATE_FORMAT),
         firstDay: 1,
         disableWeekends: element.getAttribute('data-disable-weekends') === 'true',
     });
