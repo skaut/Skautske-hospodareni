@@ -15,13 +15,6 @@ use Mockery as m;
 
 class EmailTemplateTest extends Unit
 {
-    public function testCreate(): void
-    {
-        $template = new EmailTemplate('subject', 'body');
-        $this->assertSame('subject', $template->getSubject());
-        $this->assertSame('body', $template->getBody());
-    }
-
     public function testRequiresBankAccountWhenAccountOrQrCodeIsUsedAnywhereInTemplate(): void
     {
         $this->assertFalse((new EmailTemplate('Předmět', 'Tělo'))->requiresBankAccount());

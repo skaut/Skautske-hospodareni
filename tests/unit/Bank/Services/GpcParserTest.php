@@ -64,6 +64,9 @@ final class GpcParserTest extends Unit
         self::assertSame('8310192897', $parsedFile->statementAccountNumber);
         self::assertTrue(MoneyFactory::fromDecimal('-24.20')->equals($transactions[0]->getAmount()));
         self::assertSame('Najem kancelari 1/26', $transactions[0]->getName());
+        // Protiúčet a symboly vyplněné nulami znamenají „nevyplněno". Kdyby z nich vznikla nula nebo
+        // naformátovaný řetězec nul, deduplikační klíč by závisel na tom, jak se soubor zpracoval.
+        self::assertNull($transactions[0]->getBankAccount());
         self::assertNull($transactions[0]->getVariableSymbol());
         self::assertNull($transactions[0]->getConstantSymbol());
         self::assertSame('2026-02-28', $transactions[0]->getDate()->format('Y-m-d'));
@@ -79,23 +82,6 @@ final class GpcParserTest extends Unit
         );
 
         self::assertSame('8310192897', $statementAccountNumber);
-    }
-
-    /**
-     * Protiúčet a symboly vyplněné nulami znamenají „nevyplněno". Kdyby z nich vznikla nula nebo
-     * naformátovaný řetězec nul, deduplikační klíč by závisel na tom, jak se soubor zpracoval.
-     */
-    public function testUnfilledCounterAccountAndSymbolsAreNull(): void
-    {
-        $transaction = (new GpcParser())->parse(
-            '8310192897/2010',
-            (string) file_get_contents(__DIR__.'/../../../_data/bank/sample.gpc'),
-            new BankTransactionKeyGenerator(),
-        )[0];
-
-        self::assertNull($transaction->getBankAccount());
-        self::assertNull($transaction->getVariableSymbol());
-        self::assertNull($transaction->getConstantSymbol());
     }
 
     public function testDeduplicationKeyIsStableForTheSameFile(): void

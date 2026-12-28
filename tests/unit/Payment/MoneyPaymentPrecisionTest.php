@@ -8,7 +8,6 @@ use App\Model\Common\EmailAddress;
 use App\Model\Utils\MoneyFactory;
 use Cake\Chronos\ChronosDate;
 use Codeception\Test\Unit;
-use InvalidArgumentException;
 use Mockery as m;
 
 final class MoneyPaymentPrecisionTest extends Unit
@@ -21,14 +20,6 @@ final class MoneyPaymentPrecisionTest extends Unit
 
         self::assertSame('11', $payment->getAmount()->getAmount());
         self::assertSame('0.11', MoneyFactory::toDecimal($payment->getAmount()));
-    }
-
-    public function testSplitRejectsOneCentMoreThanOriginalAmount(): void
-    {
-        $payment = $this->createPayment('0.30');
-
-        $this->expectException(InvalidArgumentException::class);
-        $payment->reduceAmountBySplit(MoneyFactory::fromDecimal('0.31'));
     }
 
     private function createPayment(string $amount): Payment

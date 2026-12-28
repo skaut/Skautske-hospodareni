@@ -51,20 +51,6 @@ class MailerFactoryTest extends Unit
         $this->assertSame($mailer, $factory->create($this->getConfig()));
     }
 
-    public function testInEnabledModeReturnsSmtpMailer(): void
-    {
-        $googleService = m::mock(GoogleService::class, [
-            'getClient' => m::mock(Google_Client::class, [
-                'fetchAccessTokenWithRefreshToken' => ['token' => 'MyToken'],
-                'setAccessToken' => null,
-            ]),
-        ]);
-        $mailer = m::mock(Mailer::class);
-        $factory = $this->factory($mailer, true, $googleService);
-
-        $this->assertInstanceOf(OAuthMailer::class, $factory->create($this->getConfig()));
-    }
-
     public function testAccessTokenIsRefreshedOncePerOAuth(): void
     {
         $client = m::mock(Google_Client::class, ['setAccessToken' => null]);
@@ -75,6 +61,7 @@ class MailerFactoryTest extends Unit
 
         $mailer = $factory->create($oAuth);
 
+        $this->assertInstanceOf(OAuthMailer::class, $mailer);
         $this->assertSame($mailer, $factory->create($oAuth));
         $this->assertNotSame($mailer, $factory->create($otherOAuth));
     }

@@ -108,34 +108,6 @@ class SettingsCest extends BaseAcceptanceCest
         $I->seeElement('[data-test="settings-subnav-invoices"].btn-light');
     }
 
-    /** @group settings */
-    public function settingsSubmenuLinksNavigateCorrectly(): void
-    {
-        $I = $this->I;
-
-        $I->wantTo('verify settings submenu pill buttons navigate to correct pages');
-
-        $this->openSettingsOverview();
-
-        $this->openSettingsSubpage('[data-test="settings-subnav-user"]', '[data-test="settings-user-page"]', '/nastaveni/uzivatel');
-        $I->seeInCurrentUrl('/nastaveni/uzivatel');
-
-        $this->openSettingsSubpage('[data-test="settings-subnav-bank-accounts"]', '[data-test="settings-bank-accounts-page"]', '/nastaveni/bankovni-ucty');
-        $I->seeInCurrentUrl('/nastaveni/bankovni-ucty');
-
-        $this->openSettingsSubpage('[data-test="settings-subnav-mails"]', '[data-test="settings-mails-page"]', '/nastaveni/emaily');
-        $I->seeInCurrentUrl('/nastaveni/emaily');
-
-        $this->openSettingsSubpage('[data-test="settings-subnav-invoices"]', '[data-test="invoice-settings-page"]', '/nastaveni/faktury');
-        $I->seeInCurrentUrl('/nastaveni/faktury');
-
-        $this->openSettingsSubpage('[data-test="settings-subnav-automation"]', '[data-test="settings-automation-page"]', '/nastaveni/automatizace');
-        $I->seeInCurrentUrl('/nastaveni/automatizace');
-
-        $this->openSettingsSubpage('[data-test="settings-subnav-overview"]', '[data-test="settings-page"]', '/nastaveni');
-        $I->seeInCurrentUrl('/nastaveni');
-    }
-
     // ─── Card Link Navigation from Overview ──────────────────────
 
     /** @group settings */

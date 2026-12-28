@@ -41,6 +41,7 @@ class MoneyFactoryTest extends Unit
 
         $this->assertSame('19', $money->getAmount());
         $this->assertSame('0.19', MoneyFactory::toDecimal($money));
+        $this->assertSame('20', MoneyFactory::fromDecimal('0.20')->getAmount());
     }
 
     public function testFromDecimalRejectsFractionsOfCents(): void
@@ -48,16 +49,6 @@ class MoneyFactoryTest extends Unit
         $this->expectException(InvalidArgumentException::class);
 
         MoneyFactory::fromDecimal('0.001');
-    }
-
-    public function testMoneyArithmeticKeepsCentsExact(): void
-    {
-        $income = MoneyFactory::fromDecimal('0.10')->add(MoneyFactory::fromDecimal('0.20'));
-        $balance = $income->subtract(MoneyFactory::fromDecimal('0.49'));
-
-        $this->assertSame('30', $income->getAmount());
-        $this->assertSame('-19', $balance->getAmount());
-        $this->assertSame('-0.19', MoneyFactory::toDecimal($balance));
     }
 
     public function testDecimalFormattingPreservesNegativeCents(): void

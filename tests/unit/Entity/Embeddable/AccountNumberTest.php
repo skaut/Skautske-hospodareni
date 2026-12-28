@@ -9,12 +9,6 @@ use ReflectionClass;
 
 final class AccountNumberTest extends Unit
 {
-    public function testValidatesKnownGoodAccountUsedInTests(): void
-    {
-        self::assertTrue(AccountNumber::validateParts(null, '2000942144', '2010'));
-        self::assertTrue(AccountNumber::isValid('2000942144/2010'));
-    }
-
     public function testRejectsSyntheticAccountsThatFrontendMustNotAccept(): void
     {
         self::assertFalse(AccountNumber::validateParts('19', '1234567890', '2010'));

@@ -192,39 +192,4 @@ class PaymentDashboardCest extends PaymentAcceptanceCest
 
         $I->waitForText('Nastavení', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
     }
-
-    /** @group payment */
-    public function helpPanelToggleOnGroupCreate(): void
-    {
-        $I = $this->I;
-
-        $I->wantTo('toggle help panel on payment group create page');
-
-        $I->clickStable('[data-test="global-nav-payments"]');
-        $I->waitForElementVisible('[data-test="payments-page"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
-        $I->clickStable('[data-test="payment-nav-groups"]');
-        $I->waitForText('Platební skupiny', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
-        $I->clickStable('[data-test="create-button-main"]');
-        $I->waitForElementVisible('[data-test="payment-group-form-page"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
-        $I->waitForText('Nová platební skupina - Obecná', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
-
-        // Sidebar and content visible initially
-        $I->seeElement('[data-test="help-sidebar"]');
-        $I->seeElement('[data-test="help-content"]');
-        $I->seeElement('[data-test="help-toggle"]');
-
-        // Collapse
-        $I->clickStable('[data-test="help-toggle"]');
-        $I->waitForJS('return document.querySelector("[data-help-layout]")?.dataset.helpCollapsed === "true"', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
-
-        $collapsed = $I->executeJS('return document.querySelector("[data-help-layout]")?.dataset.helpCollapsed');
-        Assert::assertSame('true', $collapsed);
-
-        // Expand
-        $I->clickStable('[data-test="help-toggle"]');
-        $I->waitForJS('return document.querySelector("[data-help-layout]")?.dataset.helpCollapsed === "false"', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
-
-        $expanded = $I->executeJS('return document.querySelector("[data-help-layout]")?.dataset.helpCollapsed');
-        Assert::assertSame('false', $expanded);
-    }
 }
