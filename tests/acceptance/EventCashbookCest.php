@@ -90,6 +90,8 @@ class EventCashbookCest extends BaseAcceptanceCest
         $this->eventCreated = true;
         $this->I->waitForElement('[data-test="event-detail-page"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
         $this->I->waitForText('Základní údaje', AcceptanceTester::ELEMENT_LOAD_TIMEOUT, 'nav[aria-label="Navigace akce"]');
+        // The detail must belong to the event just created, not to another one created at the same time.
+        $this->I->see($this->eventName, 'h1');
     }
 
     private function checkEventFileActions(): void
