@@ -2,4 +2,4 @@
 // declarations. The following modules are imported purely for their side
 // effects and ship no types, so declare them as empty modules.
 declare module '*.scss';
-declare module 'moment/locale/*';
+declare module 'moment/dist/locale/*';

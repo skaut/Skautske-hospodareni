@@ -1,5 +1,7 @@
 import moment from 'moment';
-import 'moment/locale/cs';
+// The locale must come from dist/, like moment itself. The one in moment/locale brings a second copy of moment and
+// sets Czech only there, so the calendar stayed in English.
+import 'moment/dist/locale/cs';
 import 'bootstrap/js/dist/collapse';
 import Dropdown from 'bootstrap/js/dist/dropdown';
 import Tooltip from 'bootstrap/js/dist/tooltip';

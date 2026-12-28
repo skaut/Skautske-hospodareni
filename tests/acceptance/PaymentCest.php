@@ -156,6 +156,10 @@ class PaymentCest extends PaymentAcceptanceCest
         $I->waitForElementVisible('[aria-label="Vybrat datum"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
         $I->clickStable('[aria-label="Vybrat datum"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT, false);
         $I->waitForElementVisible('.pika-single:not(.is-hidden)', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+
+        // The calendar must be in Czech.
+        $I->seeElement('.pika-single:not(.is-hidden) abbr[title="pondělí"]');
+        $I->seeElementInDOM('//div[contains(@class, "pika-single")]//option[text()="leden"]');
     }
 
     /** @group payment */
