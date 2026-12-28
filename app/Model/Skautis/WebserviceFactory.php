@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Model\Skautis;
 
 use App\Model\Infrastructure\Skautis\LazyWebService;
-use App\Model\Infrastructure\Skautis\RetryingWebService;
 use Nette\StaticClass;
 use Skautis\Skautis;
 use Skautis\Wsdl\Decorator\Cache\ArrayCache;
@@ -24,6 +23,6 @@ final class WebserviceFactory
 
     public static function create(string $name, Skautis $skautis): WebServiceInterface
     {
-        return new RetryingWebService(new LazyWebService($name, $skautis));
+        return new LazyWebService($name, $skautis);
     }
 }

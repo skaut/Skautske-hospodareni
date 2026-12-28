@@ -109,6 +109,9 @@ class MailerFactoryTest extends Unit
     {
         $client = m::mock(Google_Client::class, ['setAccessToken' => null, 'fetchAccessTokenWithRefreshToken' => ['token' => 'MyToken']]);
         $factory = $this->factory(m::mock(Mailer::class), true, m::mock(GoogleService::class, ['getClient' => $client]));
+        $this->connection->shouldReceive('transactional')
+            ->once()
+            ->andReturnUsing(fn (callable $restore): mixed => $restore($this->connection));
         $this->connection->shouldReceive('executeStatement')
             ->once()
             ->with(m::on(static fn (string $sql): bool => str_contains($sql, 'SET invalid_since = NULL')), m::any())

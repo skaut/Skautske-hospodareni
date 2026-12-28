@@ -10,6 +10,7 @@ use App\Model\Common\Services\CommandBus;
 use App\Model\DTO\Payment\MemberEmail;
 use App\Model\DTO\Payment\MemberEmailType;
 use App\Model\Payment\Commands\Payment\CreatePayment;
+use App\Model\Payment\Commands\Payment\CreatePayments;
 use App\Model\Payment\PaymentService;
 use App\Model\Payment\Repositories\IGroupRepository;
 use App\Model\Payment\Services\VariableSymbolCollisionChecker;
@@ -21,7 +22,9 @@ use Component\Forms\BaseContainer;
 use Component\Forms\BaseForm;
 use LogicException;
 use Nette\Forms\Controls\BaseControl as FormControl;
+use Nette\Forms\Controls\MultiSelectBox;
 use Nette\Forms\Controls\TextBase;
+use Nette\Utils\ArrayHash;
 use RuntimeException;
 
 use function array_filter;
@@ -108,23 +111,10 @@ class MassAddForm extends BaseControl
         $selected = $container->addCheckbox('selected')
             ->setHtmlAttribute('data-mass-add-person-selection', '');
 
-        $emailItems = [];
-        $emailTypes = [];
-        $defaultEmails = [];
-        foreach ($emails as $email) {
-            $address = $email->getAddress();
-            $emailItems[$address] = $email->getLabel();
-            $emailTypes[$address] = $email->getType()->value;
-            if ($email->getType()->isSelectedByDefault()) {
-                $defaultEmails[] = $address;
-            }
-        }
-
-        $container->addMultiSelect('email', null, $emailItems)
-            ->setOptionAttribute('data-email-type:', $emailTypes)
+        $container->addMultiSelect('email')
             ->setHtmlAttribute('data-mass-email-select', '1')
-            ->setDefaultValue($defaultEmails)
             ->setRequired(false);
+        $this->setPersonEmails($id, $emails);
 
         $container->addText('name')
             ->setRequired('Musíte vyplnit jméno')
@@ -169,6 +159,36 @@ class MassAddForm extends BaseControl
             ->setHtmlAttribute('class', 'input-small');
     }
 
+    /**
+     * Sets the e-mails offered at a person already added. A submitted form keeps the addresses the user picked.
+     *
+     * @param MemberEmail[] $emails
+     */
+    public function setPersonEmails(int $id, array $emails): void
+    {
+        $field = $this['form']->getComponent(sprintf('persons-%s-email', self::getPersonContainerName($id)));
+
+        if (! $field instanceof MultiSelectBox) {
+            throw new LogicException('Assertion failed.');
+        }
+
+        $items = [];
+        $types = [];
+        $defaultEmails = [];
+        foreach ($emails as $email) {
+            $address = $email->getAddress();
+            $items[$address] = $email->getLabel();
+            $types[$address] = $email->getType()->value;
+            if ($email->getType()->isSelectedByDefault()) {
+                $defaultEmails[] = $address;
+            }
+        }
+
+        $field->setItems($items)
+            ->setOptionAttribute('data-email-type:', $types)
+            ->setDefaultValue($defaultEmails);
+    }
+
     public function render(): void
     {
         $this->template->setParameters([
@@ -184,7 +204,7 @@ class MassAddForm extends BaseControl
 
     private function formSubmitted(BaseForm $form): void
     {
-        $values = $form->getValues(\Nette\Utils\ArrayHash::class);
+        $values = $form->getValues(ArrayHash::class);
 
         $persons = array_filter(
             (array) $values->persons,
@@ -217,31 +237,28 @@ class MassAddForm extends BaseControl
             return;
         }
 
-        $added = 0;
+        $payments = array_map(
+            fn (ArrayHash $person): CreatePayment => new CreatePayment(
+                $this->groupId,
+                $person->name,
+                array_map(fn (string $email) => new EmailAddress($email), $person->email),
+                MoneyFactory::fromDecimal((string) ($person->amount ?? $values->amount)),
+                new ChronosDate($person->dueDate ?? $values->dueDate),
+                (int) $person->id,
+                $person->variableSymbol,
+                $person->constantSymbol ?? $values->constantSymbol,
+                $person->note,
+            ),
+            array_values($persons),
+        );
 
-        foreach ($persons as $person) {
-            try {
-                $this->commandBus->handle(
-                    new CreatePayment(
-                        $this->groupId,
-                        $person->name,
-                        array_map(fn (string $email) => new EmailAddress($email), $person->email),
-                        MoneyFactory::fromDecimal((string) ($person->amount ?? $values->amount)),
-                        new ChronosDate($person->dueDate ?? $values->dueDate),
-                        (int) $person->id,
-                        $person->variableSymbol,
-                        $person->constantSymbol ?? $values->constantSymbol,
-                        $person->note,
-                    ),
-                );
-            } catch (VariableSymbolCollision $collision) {
-                // The symbol was taken meanwhile by someone else; the payments before it are already added.
-                $form->addError($collision->getMessage().($added === 0 ? ' Žádná platba nebyla přidána.' : ' Platby před ní už přidané jsou, zkontrolujte seznam plateb skupiny.'));
+        try {
+            $this->commandBus->handle(new CreatePayments($this->groupId, $payments));
+        } catch (VariableSymbolCollision $collision) {
+            // The symbol was taken meanwhile by someone else.
+            $form->addError($collision->getMessage().' Žádná platba nebyla přidána.');
 
-                return;
-            }
-
-            ++$added;
+            return;
         }
 
         $this->flashMessage('Platby byly přidány');

@@ -58,6 +58,8 @@ search:
             classes:
                 - App\Model\Infrastructure\Skautis\LazyWebService
                 - App\Model\Infrastructure\Skautis\RetryingWebService
+                - App\Model\Infrastructure\Skautis\RequestMemoryWebService
+                - App\Model\Infrastructure\Skautis\ParallelWebService
                 - App\Model\Skautis\WebserviceFactory
                 - App\Model\Skautis\ReadModel\Queries\**
                 - App\Model\Event\EventService

@@ -6,6 +6,7 @@ namespace App\Model\Skautis\Payment;
 
 use App\Model\DTO\Payment\MemberEmail;
 use App\Model\DTO\Payment\MemberEmailType;
+use App\Model\Infrastructure\Skautis\RequestMemoryWebService;
 use App\Model\Payment\Repositories\IMemberEmailRepository;
 use LogicException;
 use Nette\Utils\Strings;
@@ -13,6 +14,8 @@ use Skautis\Skautis;
 use Skautis\Wsdl\PermissionException;
 use stdClass;
 
+use function array_keys;
+use function array_map;
 use function array_values;
 use function is_string;
 
@@ -23,15 +26,51 @@ final class MemberEmailRepository implements IMemberEmailRepository
     }
 
     /** @return MemberEmail[] */
-    // phpcs:disable Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
     public function findByMember(int $memberId): array
     {
-        try {
-            $contacts = $this->toArray($this->skautis->org->PersonContactAll(['ID_Person' => $memberId]));
-        } catch (PermissionException) {
-            return [];
+        return $this->findByMembers([$memberId])[$memberId];
+    }
+
+    public function findByMembers(array $memberIds): array
+    {
+        $contacts = [];
+        $this->preload('PersonContactAll', $memberIds);
+
+        foreach ($memberIds as $memberId) {
+            try {
+                $contacts[$memberId] = $this->toArray($this->skautis->org->PersonContactAll(['ID_Person' => $memberId]));
+            } catch (PermissionException) {
+            }
         }
 
+        $this->preload('PersonParentAll', array_keys($contacts));
+
+        $emails = [];
+        foreach ($memberIds as $memberId) {
+            $emails[$memberId] = isset($contacts[$memberId]) ? $this->createEmails($memberId, $contacts[$memberId]) : [];
+        }
+
+        return $emails;
+    }
+
+    /** @param int[] $memberIds */
+    private function preload(string $functionName, array $memberIds): void
+    {
+        $organization = $this->skautis->org;
+
+        if ($organization instanceof RequestMemoryWebService) {
+            $organization->preload($functionName, array_map(static fn (int $id): array => ['ID_Person' => $id], array_values($memberIds)));
+        }
+    }
+
+    /**
+     * @param stdClass[] $contacts
+     *
+     * @return MemberEmail[]
+     */
+    // phpcs:disable Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+    private function createEmails(int $memberId, array $contacts): array
+    {
         $emails = [];
         foreach ($contacts as $c) {
             if (! Strings::startsWith($c->ID_ContactType, 'email')) {

@@ -10,4 +10,13 @@ interface IMemberEmailRepository
 {
     /** @return MemberEmail[] */
     public function findByMember(int $memberId): array;
+
+    /**
+     * Loads e-mails of more people at once, which is much faster than asking for each of them.
+     *
+     * @param int[] $memberIds
+     *
+     * @return array<int, MemberEmail[]> e-mails by member ID
+     */
+    public function findByMembers(array $memberIds): array;
 }

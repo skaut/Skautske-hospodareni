@@ -11,6 +11,8 @@ use Codeception\Test\Unit;
 use Mockery;
 use RuntimeException;
 
+use function array_values;
+
 final class NonMemberParticipantServiceTest extends Unit
 {
     /** Účastník, k jehož osobním údajům uživatel nemá ve skautISu přístup, nesmí shodit načtení ostatních. */
@@ -20,6 +22,9 @@ final class NonMemberParticipantServiceTest extends Unit
         $complete = $this->nonMember('female');
 
         $repository = Mockery::mock(IParticipantRepository::class);
+        $repository->shouldReceive('preloadNonMemberParticipants')
+            ->once()
+            ->withArgs(static fn (array $personIds): bool => array_values($personIds) === [102, 103, 104]);
         $repository->shouldReceive('getNonMemberParticipant')->once()->with(102)->andReturn($incomplete);
         $repository->shouldReceive('getNonMemberParticipant')
             ->once()

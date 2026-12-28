@@ -32,6 +32,9 @@ class UserService
      */
     protected Skautis $skautis;
 
+    /** Login already extended during this request, a forward to another presenter does not extend it again. */
+    private ?string $extendedLoginId = null;
+
     public function __construct(Skautis $skautis, private QueryBus $queryBus)
     {
         $this->skautis = $skautis;
@@ -79,6 +82,8 @@ class UserService
     // phpcs:disable Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
     public function updateSkautISRole(int $id): void
     {
+        $this->extendedLoginId = null;
+
         $response = $this->skautis->user->LoginUpdate(['ID_UserRole' => $id, 'ID' => $this->skautis->getUser()->getLoginId()]);
         if (! $response) {
             return;
@@ -126,7 +131,15 @@ class UserService
 
     public function updateLogoutTime(): void
     {
-        $this->skautis->getUser()->updateLogoutTime()->getLogoutDate();
+        $user = $this->skautis->getUser();
+        $loginId = $user->getLoginId();
+
+        if ($loginId !== null && $loginId === $this->extendedLoginId) {
+            return;
+        }
+
+        $user->updateLogoutTime();
+        $this->extendedLoginId = $loginId;
     }
 
     /**

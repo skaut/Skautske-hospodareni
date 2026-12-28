@@ -27,6 +27,7 @@ use App\Model\Payment\Repositories\IGroupRepository;
 use App\Model\Payment\Repositories\IPaymentRepository;
 use Assert\Assert;
 use DateTimeImmutable;
+use Doctrine\ORM\EntityManagerInterface;
 use InvalidArgumentException;
 use Nette\Caching\Cache;
 use Nette\Http\FileUpload;
@@ -55,6 +56,7 @@ class BankAccountService
         private InvoiceRepository $invoiceRepository,
         private InvoiceSequenceRepository $invoiceSequences,
         private BankTransactionImportBatchRepository $transactionImportBatches,
+        private EntityManagerInterface $entityManager,
     ) {
         $this->bankAccountValidator = new BankAccountValidator();
     }
@@ -85,10 +87,11 @@ class BankAccountService
     {
         $account = $this->bankAccounts->find($id);
 
-        $this->detachBankAccountFromGroups($account);
-        $this->detachBankAccountFromInvoiceSequences($account);
-
-        $this->bankAccounts->remove($account);
+        $this->entityManager->wrapInTransaction(function () use ($account): void {
+            $this->detachBankAccountFromGroups($account);
+            $this->detachBankAccountFromInvoiceSequences($account);
+            $this->bankAccounts->remove($account);
+        });
         $this->cleanFioCache($id);
     }
 
@@ -109,10 +112,11 @@ class BankAccountService
 
         $account->disallowForSubunits();
 
-        $this->detachBankAccountFromGroups($account, true);
-        $this->detachBankAccountFromInvoiceSequences($account, true);
-
-        $this->bankAccounts->save($account);
+        $this->entityManager->wrapInTransaction(function () use ($account): void {
+            $this->detachBankAccountFromGroups($account, true);
+            $this->detachBankAccountFromInvoiceSequences($account, true);
+            $this->bankAccounts->save($account);
+        });
     }
 
     /** @throws BankAccountNotFound */
@@ -286,11 +290,17 @@ class BankAccountService
 
         $now = new DateTimeImmutable();
         $i = 1;
+        $accounts = [];
         foreach ($importable as $number) {
-            $this->bankAccounts->save(
-                new BankAccount($resolvedUnitId, 'Importovaný účet ('.$i++.')', $number, null, $now, $this->unitResolver),
-            );
+            // A new account asks skautIS for its unit, so all of them are ready before the first one is saved.
+            $accounts[] = new BankAccount($resolvedUnitId, 'Importovaný účet ('.$i++.')', $number, null, $now, $this->unitResolver);
         }
+
+        $this->entityManager->wrapInTransaction(function () use ($accounts): void {
+            foreach ($accounts as $account) {
+                $this->bankAccounts->save($account);
+            }
+        });
 
         return [$importableCount, $skautisCount, $existingCount];
     }

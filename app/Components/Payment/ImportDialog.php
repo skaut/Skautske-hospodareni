@@ -7,7 +7,9 @@ namespace App\Components\Payment;
 use App\Components\BaseControl;
 use App\Components\Dialog;
 use App\Model\Common\Services\CommandBus;
+use App\Model\Payment\Commands\Payment\CreatePayments;
 use App\Model\Payment\Payment\CsvParser;
+use App\Model\Payment\VariableSymbolCollision;
 use Component\Forms\BaseForm;
 use InvalidArgumentException;
 use LogicException;
@@ -87,15 +89,15 @@ final class ImportDialog extends Dialog
         $csvParser = new CsvParser();
 
         try {
-            $csv = $csvParser->parse($this->groupId, (string) $upload->getContents());
-            foreach ($csv as $value) {
-                $this->commandBus->handle($value);
-            }
+            $payments = $csvParser->parse($this->groupId, (string) $upload->getContents());
+            $this->commandBus->handle(new CreatePayments($this->groupId, array_values($payments)));
 
             $this->flashMessage('Platby byly importovány', 'success');
             $this->onSuccess();
         } catch (ValidationException|InvalidArgumentException $e) {
             $form->addError($e->getMessage());
+        } catch (VariableSymbolCollision $e) {
+            $form->addError($e->getMessage().' Žádná platba nebyla importována.');
         } catch (ValueError) {
             $form->addError('Importovaný soubor obsahuje chybu. Data v souboru neodpovají vzoru');
         }

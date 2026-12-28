@@ -16,6 +16,8 @@ use App\Model\Common\Services\QueryBus;
 use App\Model\Common\UnitId;
 use App\Model\DTO\Participant\Participant;
 use App\Model\DTO\Payment\Group;
+use App\Model\DTO\Payment\MemberEmail;
+use App\Model\DTO\Payment\MemberEmailType;
 use App\Model\Invoice\Repository\InvoiceRepository;
 use App\Model\Participant\Payment;
 use App\Model\Participant\Payment\Event as PaymentEvent;
@@ -24,8 +26,8 @@ use App\Model\Participant\PaymentId;
 use App\Model\Payment\Group\SkautisEntity;
 use App\Model\Payment\Group\Type;
 use App\Model\Payment\PaymentService;
+use App\Model\Payment\ReadModel\Queries\EmailsByMemberQuery;
 use App\Model\Payment\ReadModel\Queries\EventParticipantsWithoutPaymentQuery;
-use App\Model\Payment\ReadModel\Queries\MemberEmailsQuery;
 use App\Model\Payment\ReadModel\Queries\NextVariableSymbolSequenceQuery;
 use App\Model\Payment\ReadModel\Queries\RegistrationWithoutGroupQuery;
 use App\Model\Payment\Repositories\IGroupRepository;
@@ -48,14 +50,18 @@ use Nette\Application\Request as ApplicationRequest;
 use Nette\Application\UI\Control;
 use Nette\Application\UI\Presenter;
 use Nette\Bridges\ApplicationLatte\DefaultTemplate;
+use Nette\Forms\Controls\MultiSelectBox;
 use Nette\Forms\Controls\TextInput;
 use Nette\Http\Request;
 use Nette\Http\Response;
 use Nette\Http\Session;
 use Nette\Http\UrlScript;
 use Nette\Utils\FileSystem;
+use ReflectionMethod;
 use ReflectionProperty;
 
+use function array_keys;
+use function array_values;
 use function range;
 use function sys_get_temp_dir;
 
@@ -136,7 +142,7 @@ final class AttachedFormComponentsTest extends Unit
         $queryBus = Mockery::mock(QueryBus::class);
         $queryBus->shouldReceive('handle')
             ->once()
-            ->withArgs(static fn (object $query): bool => $query instanceof MemberEmailsQuery && $query->getMemberId() === self::PERSON_ID)
+            ->withArgs(static fn (object $query): bool => $query instanceof EmailsByMemberQuery && $query->getMemberIds() === [self::PERSON_ID])
             ->andReturn([]);
 
         $presenter = new RegistrationAddMembersPresenter($formFactory, $payments);
@@ -201,8 +207,8 @@ final class AttachedFormComponentsTest extends Unit
 
         $personIds = [];
         $queryBus = Mockery::mock(QueryBus::class);
-        $queryBus->shouldReceive('handle')->andReturnUsing(static function (MemberEmailsQuery $query) use (&$personIds): array {
-            $personIds[] = $query->getMemberId();
+        $queryBus->shouldReceive('handle')->once()->andReturnUsing(static function (EmailsByMemberQuery $query) use (&$personIds): array {
+            $personIds = array_values($query->getMemberIds());
 
             return [];
         });
@@ -221,6 +227,68 @@ final class AttachedFormComponentsTest extends Unit
         }
 
         return $personIds;
+    }
+
+    /** Každá osoba stojí dvě volání skautISu, ostatním se proto e-maily načtou jen při novém zobrazení formuláře. */
+    public function testSubmittedFormLoadsEmailsOfOthersThanSelectedOnlyWhenShownAgain(): void
+    {
+        $payments = Mockery::mock(PaymentService::class);
+        $payments->shouldReceive('getGroup')->andReturn($this->group());
+        $payments->shouldReceive('getPersonsFromRegistrationWithoutPayment')->andReturn([
+            1 => $this->registrationPerson(1, 'Vybraná Jana', '800.0000', '0.0000'),
+            2 => $this->registrationPerson(2, 'Nevybraný Petr', '800.0000', '0.0000'),
+        ]);
+
+        $formFactory = Mockery::mock(IMassAddFormFactory::class);
+        $formFactory->shouldReceive('create')->andReturn(new MassAddForm(
+            self::GROUP_ID,
+            $payments,
+            Mockery::mock(CommandBus::class),
+            Mockery::mock(IGroupRepository::class),
+            new VariableSymbolCollisionChecker(Mockery::mock(IPaymentRepository::class), Mockery::mock(InvoiceRepository::class)),
+        ));
+
+        $loadedPersonIds = [];
+        $queryBus = Mockery::mock(QueryBus::class);
+        $queryBus->shouldReceive('handle')->andReturnUsing(static function (EmailsByMemberQuery $query) use (&$loadedPersonIds): array {
+            $emails = [];
+            foreach ($query->getMemberIds() as $personId) {
+                $loadedPersonIds[] = $personId;
+                $emails[$personId] = [
+                    new MemberEmail('hlavni'.$personId.'@example.com', 'Hlavní', MemberEmailType::MAIN),
+                    new MemberEmail('matka'.$personId.'@example.com', 'Matka', MemberEmailType::MOTHER),
+                ];
+            }
+
+            return $emails;
+        });
+
+        $presenter = new RegistrationAddMembersPresenter($formFactory, $payments);
+        $this->preparePresenter($presenter, $queryBus);
+        (new ReflectionProperty(RegistrationAddMembersPresenter::class, 'readUnits'))->setValue($presenter, [self::UNIT_ID => 'Oddíl']);
+        (new ReflectionProperty(Presenter::class, 'signalReceiver'))->setValue($presenter, 'form-form');
+        (new ReflectionProperty(Presenter::class, 'signal'))->setValue($presenter, 'submit');
+        (new ReflectionProperty(Presenter::class, 'request'))->setValue($presenter, new ApplicationRequest('Payments:Test', 'POST', [], [
+            'persons' => [
+                'person1' => ['selected' => 'on', 'email' => ['matka1@example.com']],
+                'person2' => ['email' => ['matka2@example.com']],
+            ],
+        ]));
+
+        $presenter->actionDefault(self::GROUP_ID);
+
+        $form = $presenter['form']['form'];
+        self::assertInstanceOf(BaseForm::class, $form);
+        self::assertSame([1], $loadedPersonIds);
+        self::assertSame(['matka1@example.com'], $form->getComponent('persons-person1-email')->getValue());
+
+        (new ReflectionMethod(PaymentsBasePresenter::class, 'loadMissingPersonEmails'))->invoke($presenter);
+
+        self::assertSame([1, 2], $loadedPersonIds);
+        $email = $form->getComponent('persons-person2-email');
+        self::assertInstanceOf(MultiSelectBox::class, $email);
+        self::assertSame(['hlavni2@example.com', 'matka2@example.com'], array_keys($email->getItems()));
+        self::assertSame(['matka2@example.com'], $email->getValue());
     }
 
     public function testRegistrationGroupFormIsPrefilledAfterAttaching(): void

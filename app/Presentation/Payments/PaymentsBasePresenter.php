@@ -10,13 +10,14 @@ use App\Components\Payment\MassAddPerson;
 use App\Components\Payment\MassAddPersonList;
 use App\Model\DTO\Participant\Participant;
 use App\Model\DTO\Payment\Group;
-use App\Model\Payment\ReadModel\Queries\MemberEmailsQuery;
+use App\Model\Payment\ReadModel\Queries\EmailsByMemberQuery;
 use App\Model\User\ReadModel\Queries\ActiveSkautisRoleQuery;
 use App\Model\User\ReadModel\Queries\EditableUnitsQuery;
 
 use function array_intersect;
 use function array_keys;
 use function in_array;
+use function is_array;
 
 abstract class PaymentsBasePresenter extends BaseSectionPresenter
 {
@@ -30,6 +31,9 @@ abstract class PaymentsBasePresenter extends BaseSectionPresenter
 
     /** @var array<int, string> */
     private array $readableUnitNames = [];
+
+    /** @var array<int, MassAddForm> forms by the person whose e-mails were not needed so far */
+    private array $personsWithoutEmails = [];
 
     protected function startup(): void
     {
@@ -55,6 +59,8 @@ abstract class PaymentsBasePresenter extends BaseSectionPresenter
     protected function beforeRender(): void
     {
         parent::beforeRender();
+
+        $this->loadMissingPersonEmails();
 
         $this->template->setParameters([
             'unitId' => $this->unitId->toInt(),
@@ -84,13 +90,29 @@ abstract class PaymentsBasePresenter extends BaseSectionPresenter
         );
     }
 
-    /** Loads the e-mails here, so skautIS is asked only for the people shown. */
+    /**
+     * Loads the e-mails here, so skautIS is asked only for the people shown. Each person costs two calls, so
+     * a submitted form loads only the selected ones; the others are loaded in beforeRender(), if it is shown again.
+     */
     protected function addPersonsToMassAddForm(MassAddForm $form, MassAddPersonList $list): void
     {
+        $postedPersons = $this->getRequest()->getPost('persons');
+        $personIds = [];
+
+        foreach ($list->persons as $person) {
+            if (! is_array($postedPersons) || ! empty($postedPersons[MassAddForm::getPersonContainerName($person->id)]['selected'])) {
+                $personIds[] = $person->id;
+            } else {
+                $this->personsWithoutEmails[$person->id] = $form;
+            }
+        }
+
+        $emails = $personIds === [] ? [] : $this->queryBus->handle(new EmailsByMemberQuery($personIds));
+
         foreach ($list->persons as $person) {
             $form->addPerson(
                 $person->id,
-                $this->queryBus->handle(new MemberEmailsQuery($person->id)),
+                $emails[$person->id] ?? [],
                 $person->name,
                 $person->amount,
                 $person->note,
@@ -98,6 +120,21 @@ abstract class PaymentsBasePresenter extends BaseSectionPresenter
                 $person->dueDate,
             );
         }
+    }
+
+    private function loadMissingPersonEmails(): void
+    {
+        if ($this->personsWithoutEmails === []) {
+            return;
+        }
+
+        $emails = $this->queryBus->handle(new EmailsByMemberQuery(array_keys($this->personsWithoutEmails)));
+
+        foreach ($this->personsWithoutEmails as $personId => $form) {
+            $form->setPersonEmails($personId, $emails[$personId] ?? []);
+        }
+
+        $this->personsWithoutEmails = [];
     }
 
     protected function createMassAddPersonFromParticipant(Participant $participant): MassAddPerson

@@ -4,8 +4,14 @@ declare(strict_types=1);
 
 namespace App\Model\Skautis\DI;
 
+use App\Model\Infrastructure\Skautis\ParallelWebServiceFactory;
+use App\Model\Infrastructure\Skautis\RequestMemoryWebServiceFactory;
+use App\Model\Infrastructure\Skautis\RetryingWebServiceFactory;
+use App\Model\Infrastructure\Skautis\SoapRequestPool;
 use App\Model\Skautis\DI\Tracy\Panel;
+use GuzzleHttp\Client;
 use Nette\DI\CompilerExtension;
+use Nette\DI\Definitions\Statement;
 use Nette\Schema\Expect;
 use Nette\Schema\Schema;
 use Skautis;
@@ -45,7 +51,13 @@ final class SkautisExtension extends CompilerExtension
             ->setFactory(Skautis\Config::class, [$config->applicationId, $config->testMode, $config->cache, $config->compression]);
 
         $builder->addDefinition($this->prefix('webServiceFactory'))
-            ->setFactory(Skautis\Wsdl\WebServiceFactory::class);
+            ->setFactory(RequestMemoryWebServiceFactory::class, [
+                new Statement(RetryingWebServiceFactory::class, [
+                    new Statement(ParallelWebServiceFactory::class, [
+                        new Statement(SoapRequestPool::class, [new Statement(Client::class)]),
+                    ]),
+                ]),
+            ]);
 
         $manager = $builder->addDefinition($this->prefix('wsdlManager'))
             ->setFactory(Skautis\Wsdl\WsdlManager::class);

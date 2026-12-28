@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<wsdl:definitions xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/" xmlns:s="http://www.w3.org/2001/XMLSchema" xmlns:soap12="http://schemas.xmlsoap.org/wsdl/soap12/" xmlns:tns="https://is.skaut.cz/" targetNamespace="https://is.skaut.cz/">
+    <wsdl:types>
+        <s:schema elementFormDefault="qualified" targetNamespace="https://is.skaut.cz/">
+            <s:element name="PersonContactAll">
+                <s:complexType>
+                    <s:sequence>
+                        <s:element minOccurs="0" maxOccurs="1" name="personContactAllInput" type="tns:PersonContactAllInput"/>
+                    </s:sequence>
+                </s:complexType>
+            </s:element>
+            <s:complexType name="PersonContactAllInput">
+                <s:sequence>
+                    <s:element minOccurs="0" maxOccurs="1" name="ID_Login" type="s:string"/>
+                    <s:element minOccurs="0" maxOccurs="1" name="ID_Person" type="s:int"/>
+                </s:sequence>
+            </s:complexType>
+            <s:element name="PersonContactAllResponse">
+                <s:complexType>
+                    <s:sequence>
+                        <s:element minOccurs="0" maxOccurs="1" name="PersonContactAllResult" type="tns:ArrayOfPersonContactAllOutput"/>
+                    </s:sequence>
+                </s:complexType>
+            </s:element>
+            <s:complexType name="ArrayOfPersonContactAllOutput">
+                <s:sequence>
+                    <s:element minOccurs="0" maxOccurs="unbounded" name="PersonContactAllOutput" type="tns:PersonContactAllOutput"/>
+                </s:sequence>
+            </s:complexType>
+            <s:complexType name="PersonContactAllOutput">
+                <s:sequence>
+                    <s:element minOccurs="0" maxOccurs="1" name="ID" type="s:int"/>
+                    <s:element minOccurs="0" maxOccurs="1" name="Value" type="s:string"/>
+                </s:sequence>
+            </s:complexType>
+        </s:schema>
+    </wsdl:types>
+    <wsdl:message name="PersonContactAllSoapIn">
+        <wsdl:part name="parameters" element="tns:PersonContactAll"/>
+    </wsdl:message>
+    <wsdl:message name="PersonContactAllSoapOut">
+        <wsdl:part name="parameters" element="tns:PersonContactAllResponse"/>
+    </wsdl:message>
+    <wsdl:portType name="OrganizationUnitSoap">
+        <wsdl:operation name="PersonContactAll">
+            <wsdl:input message="tns:PersonContactAllSoapIn"/>
+            <wsdl:output message="tns:PersonContactAllSoapOut"/>
+        </wsdl:operation>
+    </wsdl:portType>
+    <wsdl:binding name="OrganizationUnitSoap12" type="tns:OrganizationUnitSoap">
+        <soap12:binding transport="http://schemas.xmlsoap.org/soap/http"/>
+        <wsdl:operation name="PersonContactAll">
+            <soap12:operation soapAction="https://is.skaut.cz/PersonContactAll" style="document"/>
+            <wsdl:input>
+                <soap12:body use="literal"/>
+            </wsdl:input>
+            <wsdl:output>
+                <soap12:body use="literal"/>
+            </wsdl:output>
+        </wsdl:operation>
+    </wsdl:binding>
+    <wsdl:service name="OrganizationUnit">
+        <wsdl:port name="OrganizationUnitSoap12" binding="tns:OrganizationUnitSoap12">
+            <soap12:address location="http://skautis.invalid/OrganizationUnit.asmx"/>
+        </wsdl:port>
+    </wsdl:service>
+</wsdl:definitions>

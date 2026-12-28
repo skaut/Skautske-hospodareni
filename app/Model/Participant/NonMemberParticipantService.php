@@ -8,6 +8,9 @@ use App\Model\Common\Repositories\IParticipantRepository;
 use App\Model\DTO\Participant\NonMemberParticipant;
 use App\Model\DTO\Participant\Participant;
 
+use function array_filter;
+use function array_map;
+
 final class NonMemberParticipantService
 {
     public function __construct(private IParticipantRepository $participants)
@@ -38,12 +41,17 @@ final class NonMemberParticipantService
     public function findNonMembers(array $participants): array
     {
         $nonMembers = [];
+        $participants = array_filter($participants, static fn (Participant $participant): bool => $participant->isNonMember());
+
+        if ($participants === []) {
+            return [];
+        }
+
+        $this->participants->preloadNonMemberParticipants(
+            array_map(static fn (Participant $participant): int => $participant->getPersonId(), $participants),
+        );
 
         foreach ($participants as $participant) {
-            if (! $participant->isNonMember()) {
-                continue;
-            }
-
             try {
                 $nonMembers[$participant->getId()] = $this->get($participant->getPersonId());
             } catch (PersonAccessNotAllowed) {

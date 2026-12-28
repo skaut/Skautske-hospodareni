@@ -12,6 +12,7 @@ use App\Model\Utils\MoneyFactory;
 use InvalidArgumentException;
 use Skautis\Skautis;
 
+use function array_values;
 use function sprintf;
 use function ucfirst;
 
@@ -21,42 +22,73 @@ final class ParticipantService
     {
     }
 
-    public function update(EventType $eventType, UpdateParticipant $updateParticipant): void
+    /**
+     * The days are kept in skautIS, the amounts here. What skautIS changed cannot be taken back, so it comes first;
+     * if it fails, no amount is saved. The amounts are then saved all or none.
+     *
+     * @param UpdateParticipant[] $updates
+     */
+    public function update(EventType $eventType, array $updates): void
     {
-        if ($updateParticipant->getField() === 'days') {
-            $typeName = ucfirst($eventType->toString());
-            $sisData = [
-                'ID' => $updateParticipant->getParticipantId(),
-                'Real' => true,
-                'Days' => $updateParticipant->getValue(),
-                'IsAccepted' => $updateParticipant->isAccepted(),
-            ];
-            $this->skautis->event->{'Participant'.$typeName.'Update'}($sisData, 'participant'.$typeName);
+        $payments = [];
+        $daysUpdates = [];
 
-            return;
+        foreach ($updates as $update) {
+            if ($update->getField() === UpdateParticipant::FIELD_DAYS) {
+                $daysUpdates[] = $update;
+
+                continue;
+            }
+
+            $participantId = $update->getParticipantId();
+            $payments[$participantId] ??= $this->findOrCreatePayment($eventType, $update);
+            $this->updatePayment($payments[$participantId], $update);
         }
 
-        $event = new Event($updateParticipant->getEventId(), $eventType);
+        foreach ($daysUpdates as $update) {
+            $this->updateDays($eventType, $update);
+        }
+
+        $this->repository->saveMany(array_values($payments));
+    }
+
+    private function updateDays(EventType $eventType, UpdateParticipant $update): void
+    {
+        $typeName = ucfirst($eventType->toString());
+
+        $this->skautis->event->{'Participant'.$typeName.'Update'}([
+            'ID' => $update->getParticipantId(),
+            'Real' => true,
+            'Days' => $update->getValue(),
+            'IsAccepted' => $update->isAccepted(),
+        ], 'participant'.$typeName);
+    }
+
+    private function findOrCreatePayment(EventType $eventType, UpdateParticipant $update): Payment
+    {
+        $event = new Event($update->getEventId(), $eventType);
+
         try {
-            $payment = $this->repository->findByParticipant($updateParticipant->getParticipantId(), $event->getType());
+            return $this->repository->findByParticipant($update->getParticipantId(), $event->getType());
         } catch (PaymentNotFound) {
-            $payment = PaymentFactory::createDefault($updateParticipant->getParticipantId(), $event);
+            return PaymentFactory::createDefault($update->getParticipantId(), $event);
         }
+    }
 
-        switch ($updateParticipant->getField()) {
+    private function updatePayment(Payment $payment, UpdateParticipant $update): void
+    {
+        switch ($update->getField()) {
             case UpdateParticipant::FIELD_PAYMENT:
-                $payment->setPayment(MoneyFactory::fromFloat((float) $updateParticipant->getValue()));
+                $payment->setPayment(MoneyFactory::fromFloat((float) $update->getValue()));
                 break;
             case UpdateParticipant::FIELD_REPAYMENT:
-                $payment->setRepayment(MoneyFactory::fromFloat((float) $updateParticipant->getValue()));
+                $payment->setRepayment(MoneyFactory::fromFloat((float) $update->getValue()));
                 break;
             case UpdateParticipant::FIELD_IS_ACCOUNT:
-                $payment->setAccount($updateParticipant->getValue());
+                $payment->setAccount($update->getValue());
                 break;
             default:
-                throw new InvalidArgumentException(sprintf("Camp participant hasn't attribute '%s'", $updateParticipant->getField()));
+                throw new InvalidArgumentException(sprintf("Camp participant hasn't attribute '%s'", $update->getField()));
         }
-
-        $this->repository->save($payment);
     }
 }

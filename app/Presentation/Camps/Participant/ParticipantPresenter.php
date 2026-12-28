@@ -158,9 +158,9 @@ final class ParticipantPresenter extends BasePresenter
                     $this->flashMessage(sprintf('Nelze upravit pole: %s', $u->getField()), 'warning');
                     $this->redirect('this');
                 }
-
-                $this->participants->update(EventType::CAMP(), $u);
             }
+
+            $this->participants->update(EventType::CAMP(), $updates);
         };
 
         $control->onRemove[] = function (array $participantIds): void {

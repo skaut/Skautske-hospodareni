@@ -51,13 +51,32 @@ final class PaymentRepository implements IPaymentRepository
 
     public function save(Payment $payment): void
     {
-        $this->em->persist($payment);
+        $this->saveMany([$payment]);
+    }
+
+    /** @param Payment[] $payments */
+    public function saveMany(array $payments): void
+    {
+        foreach ($payments as $payment) {
+            $this->em->persist($payment);
+        }
+
+        // One flush is one transaction.
         $this->em->flush();
     }
 
     public function remove(Payment $payment): void
     {
-        $this->em->remove($payment);
+        $this->removeMany([$payment]);
+    }
+
+    /** @param Payment[] $payments */
+    public function removeMany(array $payments): void
+    {
+        foreach ($payments as $payment) {
+            $this->em->remove($payment);
+        }
+
         $this->em->flush();
     }
 }
