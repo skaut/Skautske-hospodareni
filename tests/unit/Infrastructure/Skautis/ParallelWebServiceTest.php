@@ -14,6 +14,7 @@ use LogicException;
 use Monolog\Handler\TestHandler;
 use Monolog\Logger;
 use Psr\Http\Message\RequestInterface;
+use ReflectionClass;
 use Skautis\SkautisQuery;
 use Skautis\Wsdl\PermissionException;
 use Skautis\Wsdl\WebService;
@@ -59,6 +60,12 @@ final class ParallelWebServiceTest extends Unit
         foreach (range(1, 12) as $personId) {
             self::assertEquals([(object) ['ID' => $personId, 'Value' => $personId.'@example.com']], $answers['person'.$personId]);
         }
+    }
+
+    /** PHP in the console on the server has no soap extension and still loads every class, e.g. to generate proxies. */
+    public function testClientCanBeLoadedWithoutSoapExtension(): void
+    {
+        self::assertFalse((new ReflectionClass(ParallelSoapClient::class))->getParentClass());
     }
 
     /** The request must look the same as the one sent by SoapClient itself. */
