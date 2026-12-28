@@ -31,7 +31,8 @@ final class ParallelWebService extends WebService implements ParallelCalls
         private LoggerInterface $logger,
     ) {
         $this->init = $soapOptions;
-        $this->soapClient = $this->parallelClient = new ParallelSoapClient($wsdl, $soapOptions);
+        $this->parallelClient = new ParallelSoapClient($wsdl, $soapOptions);
+        $this->soapClient = $this->parallelClient->client;
     }
 
     public function callAll(string $functionName, array $calls): array
