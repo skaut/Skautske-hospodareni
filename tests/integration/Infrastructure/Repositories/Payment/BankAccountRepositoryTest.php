@@ -33,15 +33,6 @@ class BankAccountRepositoryTest extends IntegrationTest
         $this->repository = new BankAccountRepository($this->entityManager);
     }
 
-    public function testSaveSetsId(): void
-    {
-        $account = $this->createAccount();
-
-        $this->repository->save($account);
-
-        $this->assertSame(1, $account->getId());
-    }
-
     public function testSavedAccountIsInDatabase(): void
     {
         $createdAt = new DateTimeImmutable();
@@ -49,19 +40,8 @@ class BankAccountRepositoryTest extends IntegrationTest
 
         $this->repository->save($account);
 
+        $this->assertSame(1, $account->getId());
         $this->tester->seeInDatabase('pa_bank_account', $this->getRow(1, 5, $createdAt));
-    }
-
-    public function testFindSavedAccount(): void
-    {
-        $this->tester->haveInDatabase('pa_bank_account', $this->getRow(1, 5));
-        $account = $this->createAccount();
-        $this->repository->save($account);
-        $this->entityManager->clear();
-
-        $foundAccount = $this->repository->find(1);
-
-        $this->assertInstanceOf(BankAccount::class, $foundAccount);
     }
 
     public function testFindNotSavedAccountThrowsException(): void

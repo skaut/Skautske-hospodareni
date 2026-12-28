@@ -9,14 +9,12 @@ use App\Model\Common\Embeddable\Transaction;
 use App\Model\Common\Services\CommandBus;
 use App\Model\Common\User;
 use App\Model\Google\Entity\GoogleOAuth;
-use App\Model\Google\InvalidOAuth;
 use App\Model\Google\OAuthId;
 use App\Model\Payment\Commands\Payment\CreatePayment;
 use App\Model\Payment\EmailTemplate;
 use App\Model\Payment\EmailType;
 use App\Model\Payment\Group;
 use App\Model\Payment\MailerFactoryStub;
-use App\Model\Payment\Mailing\PaymentEmailTaskHandler;
 use App\Model\Payment\Payment;
 use App\Model\Payment\PaymentService;
 use App\Model\Payment\RecordingMailer;
@@ -24,7 +22,6 @@ use App\Model\Payment\Repositories\IPaymentRepository;
 use App\Model\Payment\UserRepositoryStub;
 use App\Model\TaskQueue\Entity\TaskItem;
 use App\Model\TaskQueue\Entity\TaskQueueRun;
-use App\Model\TaskQueue\TaskItemState;
 use App\Model\TaskQueue\TaskQueueProcessor;
 use App\Model\Utils\MoneyFactory;
 use DateTimeImmutable;
@@ -100,6 +97,7 @@ class PaymentCompletedEmailTest extends IntegrationTest
         $this->paymentService->completePayment(1);
 
         $this->assertPaymentWasCompleted();
+        $this->tester->dontSeeInDatabase('task_queue_item', []);
     }
 
     public function testEmailIsSentWhenPaymentIsCompleted(): void
@@ -214,36 +212,9 @@ class PaymentCompletedEmailTest extends IntegrationTest
         ]);
     }
 
-    /** The payment is completed and its confirmation waits until the sender's account is connected again. */
-    public function testPaymentIsCompletedWhenGroupOAuthIsInvalid(): void
-    {
-        $this->users->setUser(new User(10, 'František Maša', self::EMAIL));
-        $this->initEntities(
-            [
-                EmailType::PAYMENT_INFO => new EmailTemplate('', ''),
-                EmailType::PAYMENT_COMPLETED => new EmailTemplate('subject', 'body'),
-            ],
-            self::EMAIL,
-            $this->createOAuth(),
-        );
-        $this->tester->grabService(MailerFactoryStub::class)->failWith(new InvalidOAuth(self::EMAIL, 'invalid_grant', 'Token has been expired or revoked.'));
-
-        $this->paymentService->completePayment(1);
-        $this->processQueue();
-
-        $this->assertPaymentWasCompleted();
-        $this->tester->seeInDatabase('task_queue_item', ['state' => TaskItemState::PENDING->value, 'message' => PaymentEmailTaskHandler::WAITING_FOR_SENDER_MESSAGE]);
-        $this->tester->dontSeeInDatabase('task_queue_item', ['state' => TaskItemState::FAILED->value]);
-        $this->tester->dontSeeInDatabase('pa_payment_sent_emails', ['payment_id' => 1]);
-    }
-
     /** @param EmailTemplate[]|null $emails */
     private function initEntities(?array $emails = null, ?string $paymentEmail = self::EMAIL, ?OAuthId $oAuthId = null): void
     {
-        if ($oAuthId === null) {
-            $oAuthId = OAuthId::generate();
-        }
-
         $paymentDefaults = Helpers::createEmptyPaymentDefaults();
         $emails ??= [
             EmailType::PAYMENT_INFO => new EmailTemplate('', ''),

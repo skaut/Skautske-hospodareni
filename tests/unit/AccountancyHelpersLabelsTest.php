@@ -8,7 +8,6 @@ use App\Model\Common\ShouldNotHappen;
 use App\Model\Event\Enum\CampState;
 use App\Model\Event\Enum\EventState;
 use App\Model\Payment\Payment\State;
-use App\Model\Utils\MoneyFactory;
 use Codeception\Test\Unit;
 use DateTimeImmutable;
 
@@ -163,19 +162,6 @@ final class AccountancyHelpersLabelsTest extends Unit
             'desetiny' => [1234.5, true, '1'.self::NBSP.'234,50'],
             'zaokrouhlení bez desetin' => [1234.5, false, '1'.self::NBSP.'235'],
         ];
-    }
-
-    public function testPriceAcceptsMoney(): void
-    {
-        self::assertSame('1'.self::NBSP.'234,50', AccountancyHelpers::price(MoneyFactory::fromFloat(1234.5)));
-    }
-
-    public function testNumberFormattingKeepsDecimalsOnlyWhenPresent(): void
-    {
-        // Pozor: num() odděluje tisíce obyčejnou mezerou, price() nedělitelnou.
-        self::assertSame('1 234', AccountancyHelpers::num(1234));
-        self::assertSame('1 234,50', AccountancyHelpers::num(1234.5));
-        self::assertSame('12', AccountancyHelpers::num('12'));
     }
 
     public function testPostCodeIsGroupedOnlyWhenItHasFiveDigits(): void

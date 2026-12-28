@@ -18,5 +18,19 @@ interface IPaymentRepository
 
     public function save(Payment $payment): void;
 
+    /**
+     * Saves all of them or none.
+     *
+     * @param Payment[] $payments
+     */
+    public function saveMany(array $payments): void;
+
     public function remove(Payment $payment): void;
+
+    /**
+     * Removes all of them or none.
+     *
+     * @param Payment[] $payments
+     */
+    public function removeMany(array $payments): void;
 }

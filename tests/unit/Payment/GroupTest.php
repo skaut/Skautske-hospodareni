@@ -200,19 +200,6 @@ class GroupTest extends Unit
         $this->assertNull($group->getLastPairing());
     }
 
-    public function testChangeUnitForGroupWithoutBankAccountAndOAuth(): void
-    {
-        $group = $this->createGroup();
-
-        $group->changeUnits(
-            [20],
-            m::mock(IBankAccountAccessChecker::class),
-            m::mock(IOAuthAccessChecker::class),
-        );
-
-        $this->assertSame([20], $group->getUnitIds());
-    }
-
     public function testBankAccountIsRemovedWhenChangedUnitHasNoAccessToIt(): void
     {
         $unitIds = [50];

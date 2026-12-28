@@ -13,6 +13,7 @@ use App\Model\Event\Exception\CampInvitationNotFound;
 use App\Model\Event\SkautisCampId;
 use App\Model\Event\SkautisEducationId;
 use App\Model\Event\SkautisEventId;
+use App\Model\Infrastructure\Skautis\RequestMemoryWebService;
 use App\Model\Participant\Participant;
 use App\Model\Participant\Payment\Event;
 use App\Model\Participant\Payment\EventType;
@@ -31,6 +32,7 @@ use stdClass;
 use function array_diff_key;
 use function array_key_exists;
 use function array_map;
+use function array_values;
 use function is_array;
 use function preg_match;
 use function usort;
@@ -198,6 +200,15 @@ final class ParticipantRepository implements IParticipantRepository
         $this->fillParticipantInfo($newParticipantArr->ID_Person, $participant);
     }
 
+    public function preloadNonMemberParticipants(array $personIds): void
+    {
+        $organization = $this->skautis->org;
+
+        if ($organization instanceof RequestMemoryWebService) {
+            $organization->preload('PersonDetail', array_map(static fn (int $id): array => ['ID' => $id], array_values($personIds)));
+        }
+    }
+
     public function getNonMemberParticipant(int $personId): NonMemberParticipant
     {
         try {
@@ -279,8 +290,10 @@ final class ParticipantRepository implements IParticipantRepository
             $participants[$p->ID] = ParticipantFactory::create($p, $payment);
         }
 
-        foreach (array_diff_key($participantPayments, $participants) as $paymentToRemove) {
-            $this->payments->remove($paymentToRemove); // delete zaznam, protoze neexistuje k nemu ucastnik
+        $paymentsToRemove = array_diff_key($participantPayments, $participants);
+
+        if ($paymentsToRemove !== []) {
+            $this->payments->removeMany($paymentsToRemove); // delete zaznam, protoze neexistuje k nemu ucastnik
         }
 
         usort(

@@ -66,10 +66,14 @@ final class FlysystemScanStorageTest extends Unit
 
     public function testDeleteRemovesFile(): void
     {
-        $this->storage->save($this->getFilePath('foo'), Image::fromBlank(1, 1)->toString());
-        $this->storage->delete($this->getFilePath('foo'));
+        // Each generated path is unique, so saving, deleting and checking must share one.
+        $filepath = $this->getFilePath('foo');
+        $this->storage->save($filepath, Image::fromBlank(1, 1)->toString());
+        $this->assertFileExists($this->directory.'/'.$filepath->getPath());
 
-        $this->assertFileNotExists($this->directory.'/'.FilePath::generatePath(self::FILE_PATH_PREFIX, 'foo'));
+        $this->storage->delete($filepath);
+
+        $this->assertFileDoesNotExist($this->directory.'/'.$filepath->getPath());
     }
 
     public function testDeleteWithNonexistentFileDoesNothing(): void

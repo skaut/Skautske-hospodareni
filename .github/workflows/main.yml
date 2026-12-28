@@ -256,17 +256,25 @@ jobs:
           - label: Payment dashboard
             shard: payment-dashboard
             command: make ci-acceptance TEST='--group payment tests/acceptance/PaymentDashboardCest.php'
+          # Everything else in the payment group; the classes with their own job are listed in codeception.yml.
+          - label: Payment other
+            shard: payment-other
+            command: make ci-acceptance TEST='--group payment --skip-group payment-own-job'
           - label: Invoice
             shard: invoice
             command: make ci-acceptance TEST='--group invoice'
           - label: Settings and admin
             shard: settings-admin
             command: make ci-acceptance TEST='--group settings --group admin'
+          - label: Event cashbook
+            shard: event-cashbook
+            command: make ci-acceptance TEST='--group cashbook'
+          # The unit tests use the unit cashbook created by the "cashbooks" group, so the two must stay together.
           - label: Rest grouped
             shard: rest-grouped
             port: 8086
             build_services: php-test nginx
-            command: make ci-acceptance TEST='--skip-group payment --skip-group invoice --skip-group settings --skip-group admin --group announcements --group bug-report --group dashboard --group unit --group cashbook --group cashbooks'
+            command: make ci-acceptance TEST='--skip-group payment --skip-group invoice --skip-group settings --skip-group admin --group announcements --group bug-report --group dashboard --group unit --group cashbooks'
           - label: Rest other
             shard: rest-other
             port: 8087

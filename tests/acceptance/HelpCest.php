@@ -59,17 +59,6 @@ class HelpCest extends BaseAcceptanceCest
     }
 
     /** @group help */
-    public function pageWithoutHelpHasNoPanel(): void
-    {
-        $I = $this->I;
-
-        $I->wantTo('see no help panel on a page that has none');
-
-        $this->openPageAndWaitForElementWithSkautisRetry($I, self::PAGE_URL, self::PAGE_MARKER);
-        $I->dontSeeElement('[data-test="help-sidebar"]');
-    }
-
-    /** @group help */
     public function adminWritesHelpAndItAppearsOnThePage(): void
     {
         $I = $this->I;
@@ -124,6 +113,7 @@ JS);
 
         $I->clickStable('[data-test="help-toggle"]');
         $I->waitForJS('return document.querySelector("[data-help-layout]")?.dataset.helpCollapsed === "true"', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        $I->dontSeeElement('[data-test="help-content"]');
         $I->seeElement('[data-test="help-youtube-link"]');
 
         $iconSizes = $I->executeJS(<<<'JS'

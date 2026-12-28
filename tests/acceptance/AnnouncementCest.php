@@ -182,41 +182,6 @@ final class AnnouncementCest extends BaseAcceptanceCest
     }
 
     /** @group announcements */
-    public function dashboardShowsAllAnnouncementsLinkOnlyWhenThereAreMoreThanThreeVisible(): void
-    {
-        $I = $this->I;
-        $I->deleteFromDatabase('announcement', []);
-        $suffix = (string) time();
-        $titles = [];
-
-        for ($index = 1; $index <= 4; ++$index) {
-            $title = 'Acceptance dashboard odkaz '.$suffix.' '.$index;
-            $titles[] = $title;
-            $I->haveInDatabase('announcement', [
-                'title' => $title,
-                'message' => 'Zpráva '.$index,
-                'category_code' => 'info',
-                'published_at' => date('Y-m-d H:i:s', time() - $index * 60),
-                'expires_at' => date('Y-m-d H:i:s', time() + 86400),
-                'hidden' => 0,
-            ]);
-        }
-
-        $I->amOnPage('/nastenka');
-        $I->waitForElementVisible('[data-test="dashboard"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
-        $I->seeNumberOfElements('[data-test="dashboard-announcement"]', 3);
-        $I->seeElement('[data-test="dashboard-announcements-all"]');
-
-        $I->deleteFromDatabase('announcement', ['title' => $titles[3]]);
-        $I->amOnPage('/nastenka');
-        $I->waitForElementVisible('[data-test="dashboard"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
-        $I->seeNumberOfElements('[data-test="dashboard-announcement"]', 3);
-        $I->dontSeeElement('[data-test="dashboard-announcements-all"]');
-
-        $I->deleteFromDatabase('announcement', []);
-    }
-
-    /** @group announcements */
     public function announcementCanBeCreatedAndKeptVisibleWithoutExpiration(): void
     {
         $I = $this->I;

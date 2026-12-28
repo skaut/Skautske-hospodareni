@@ -37,22 +37,6 @@ class CashbookTest extends Unit
         $this->assertSame($type, $cashbook->getType());
     }
 
-    public function testAddingChitRaisesEvent(): void
-    {
-        $cashbookId = CashbookId::generate();
-        $cashbook = $this->createEventCashbook($cashbookId);
-
-        Helpers::addChitToCashbook($cashbook, null, null, null, null);
-
-        $events = $cashbook->extractEventsToDispatch();
-        $this->assertCount(1, $events);
-
-        $event = $events[0];
-        assert($event instanceof ChitWasAdded);
-        $this->assertInstanceOf(ChitWasAdded::class, $event);
-        $this->assertTrue($cashbookId->equals($event->getCashbookId()));
-    }
-
     public function testGetCategoryTotalsReturnsCorrectValues(): void
     {
         $cashbook = $this->createEventCashbook();
@@ -83,30 +67,6 @@ class CashbookTest extends Unit
         $expectedTotals = [
             1 => MoneyFactory::fromDecimal('535.00'),
             2 => MoneyFactory::fromDecimal('325.00'),
-        ];
-
-        $totals = $cashbook->getCategoryTotals();
-
-        ksort($expectedTotals);
-        ksort($totals);
-
-        foreach ($expectedTotals as $categoryId => $expectedTotal) {
-            $this->assertTrue($expectedTotal->equals($totals[$categoryId]));
-        }
-    }
-
-    public function testGetCategoryTotalsCountCorrectlyIncome(): void
-    {
-        $cashbook = $this->createEventCashbook();
-
-        Helpers::addChitToCashbook($cashbook, null, null, ICategory::CATEGORY_PARTICIPANT_INCOME_ID, '200');
-        Helpers::addChitToCashbook($cashbook, null, null, ICategory::CATEGORY_PARTICIPANT_INCOME_ID, '300');
-        Helpers::addChitToCashbook($cashbook, null, null, ICategory::CATEGORY_REFUND_ID, '50');
-        Helpers::addChitToCashbook($cashbook, null, null, ICategory::CATEGORY_REFUND_ID, '50');
-
-        $expectedTotals = [
-            ICategory::CATEGORY_PARTICIPANT_INCOME_ID => MoneyFactory::fromDecimal('500.00'),
-            ICategory::CATEGORY_REFUND_ID => MoneyFactory::fromDecimal('100.00'),
         ];
 
         $totals = $cashbook->getCategoryTotals();

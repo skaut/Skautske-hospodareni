@@ -19,10 +19,16 @@ final class RemoveEventParticipantHandler
     public function __invoke(RemoveEventParticipant $command): void
     {
         try {
-            $this->payments->remove($this->payments->findByParticipant($command->getParticipantId(), EventType::GENERAL()));
+            $payment = $this->payments->findByParticipant($command->getParticipantId(), EventType::GENERAL());
         } catch (PaymentNotFound) {
+            $payment = null;
         }
 
+        // SkautIS goes first: if it fails, the participant stays and so must the amounts.
         $this->participants->removeEventParticipant($command->getParticipantId());
+
+        if ($payment !== null) {
+            $this->payments->remove($payment);
+        }
     }
 }

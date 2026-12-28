@@ -271,6 +271,9 @@ JS);
         $I->clickStable('[data-test="payment-add-button-item-member"]');
         $I->waitForElementVisible('[data-test="payment-mass-add-page"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
 
+        $I->seeElement('[data-test="mass-add-unit-filter"]');
+        $I->seeElement('[data-test="mass-add-paginator"]');
+
         $toggle = '[data-test="payment-mass-add-include-subunits"]';
         $I->clickStable('#unitDropdown');
         $I->waitForElementVisible('#unitDropdown + .dropdown-menu.show', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);

@@ -144,9 +144,12 @@ final class PaymentRepository extends AggregateRepository implements IPaymentRep
 
         Assert::thatAll($payments)->isInstanceOf(Payment::class);
 
-        foreach ($payments as $payment) {
-            $this->saveAndDispatchEvents($payment);
-        }
+        // Each payment is saved on its own because of its events, only the transaction makes it all or none.
+        $this->getEntityManager()->wrapInTransaction(function () use ($payments): void {
+            foreach ($payments as $payment) {
+                $this->saveAndDispatchEvents($payment);
+            }
+        });
     }
 
     public function remove(Payment $payment): void

@@ -74,6 +74,7 @@ final class NonMemberPersonalDataTest extends Unit
     public function testParticipantListWarnsAboutIncompleteAndInaccessiblePersonalData(): void
     {
         $repository = Mockery::mock(IParticipantRepository::class);
+        $repository->shouldReceive('preloadNonMemberParticipants')->once();
         $repository->shouldReceive('getNonMemberParticipant')->once()->with(102)->andReturn($this->nonMember(sex: ''));
         $repository->shouldReceive('getNonMemberParticipant')
             ->once()

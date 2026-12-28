@@ -9,11 +9,15 @@ use App\Model\Google\Commands\RemoveOAuth;
 use App\Model\Google\Exception\OAuthNotFound;
 use App\Model\Mail\Repositories\IGoogleRepository;
 use App\Model\Payment\DomainEvents\OAuthWasRemoved;
+use Doctrine\ORM\EntityManagerInterface;
 
 final class RemoveOAuthHandler
 {
-    public function __construct(private IGoogleRepository $repository, private EventBus $eventBus)
-    {
+    public function __construct(
+        private IGoogleRepository $repository,
+        private EventBus $eventBus,
+        private EntityManagerInterface $entityManager,
+    ) {
     }
 
     public function __invoke(RemoveOAuth $command): void
@@ -24,8 +28,9 @@ final class RemoveOAuthHandler
             return;
         }
 
-        $this->eventBus->handle(new OAuthWasRemoved($command->getOAuthId()));
-
-        $this->repository->remove($oAuth);
+        $this->entityManager->wrapInTransaction(function () use ($command, $oAuth): void {
+            $this->eventBus->handle(new OAuthWasRemoved($command->getOAuthId()));
+            $this->repository->remove($oAuth);
+        });
     }
 }

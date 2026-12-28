@@ -29,13 +29,6 @@ class ChitNumberTest extends Unit
         $this->assertSame($value, $number->toString());
     }
 
-    public function testToString(): void
-    {
-        $value = 'A123';
-
-        $this->assertSame($value, (string) new ChitNumber($value));
-    }
-
     public function testUpperCase(): void
     {
         $value = 'a123';

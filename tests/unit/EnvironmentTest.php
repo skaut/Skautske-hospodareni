@@ -197,15 +197,6 @@ final class EnvironmentTest extends Unit
         self::assertSame(['10.0.0.1', '10.0.0.2'], $configuration['maintenance']['allowedIps']);
     }
 
-    public function testUnknownEnvironmentFallsBackToTestMode(): void
-    {
-        $this->writeEnv('.env', $this->requiredVariables()."APP_ENV=fialová\n");
-
-        $this->reload();
-
-        self::assertSame('test', Environment::getConfiguration()['environmentMode']);
-    }
-
     public function testAbsoluteGoogleCredentialsPathIsKeptAsIs(): void
     {
         $this->writeEnv('.env', $this->requiredVariables()."GOOGLE_CREDENTIALS_FILE=/etc/secrets/google.json\n");

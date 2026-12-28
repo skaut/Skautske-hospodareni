@@ -400,6 +400,7 @@ final class PaymentEmailQueueTest extends IntegrationTest
         self::assertSame([], $this->mailer->messages);
         $this->tester->seeInDatabase('task_queue_item', ['state' => TaskItemState::PENDING->value, 'message' => PaymentEmailTaskHandler::WAITING_FOR_SENDER_MESSAGE]);
         $this->tester->dontSeeInDatabase('task_queue_item', ['state' => TaskItemState::FAILED->value]);
+        $this->tester->dontSeeInDatabase('pa_payment_sent_emails', ['payment_id' => $paymentId]);
 
         // A remembered refusal keeps it waiting without asking Google, which would accept nothing anyway.
         $this->refuseSender();

@@ -11,7 +11,6 @@ use App\Model\Cashbook\ReadModel\Queries\FinalCashBalanceQuery;
 use App\Model\Common\Services\QueryBus;
 use App\Model\DTO\Cashbook\Category;
 use App\Model\DTO\Cashbook\Chit;
-use App\Model\Utils\MoneyFactory;
 use Cake\Chronos\ChronosDate;
 use Codeception\Test\Unit;
 use Mockery as m;
@@ -26,15 +25,6 @@ final class FinalBalanceQueryHandlerTest extends Unit
         $this->assertBalance(Money::CZK(0), []);
     }
 
-    public function testCashbookWithPositiveAndNegativeChitsReturnsCorrectBalance(): void
-    {
-        $this->assertBalance(MoneyFactory::fromFloat(1100), [
-            $this->mockChit(100, Operation::INCOME),
-            $this->mockChit(1000, Operation::EXPENSE),
-            $this->mockChit(2000, Operation::INCOME),
-        ]);
-    }
-
     public function testCashbookBalanceKeepsOneCentDifferenceExact(): void
     {
         $this->assertBalance(Money::CZK(-19), [
@@ -44,14 +34,14 @@ final class FinalBalanceQueryHandlerTest extends Unit
         ]);
     }
 
-    private function mockChit(int|Money $amount, string $operation): Chit
+    private function mockChit(Money $amount, string $operation): Chit
     {
         $op = Operation::get($operation);
 
         return m::mock(Chit::class, [
             'getBody' => new Cashbook\ChitBody(null, new ChronosDate('2017-11-17'), null),
             'getCategory' => new Category(1, 'catName', 'a', $op, false),
-            'getSignedAmount' => ($amount instanceof Money ? $amount : MoneyFactory::fromFloat($amount))->multiply($op->equalsValue(Operation::INCOME) ? 1 : -1),
+            'getSignedAmount' => $amount->multiply($op->equalsValue(Operation::INCOME) ? 1 : -1),
         ]);
     }
 

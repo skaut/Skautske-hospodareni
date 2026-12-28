@@ -11,12 +11,17 @@ use App\Model\Google\Exception\OAuthNotFound;
 use App\Model\Google\GoogleService;
 use App\Model\Mail\Repositories\IGoogleRepository;
 use App\Model\Payment\DomainEvents\OAuthWasRestored;
+use Doctrine\ORM\EntityManagerInterface;
 use Google\Service\Oauth2;
 
 final class SaveOAuthHandler
 {
-    public function __construct(private IGoogleRepository $repository, private GoogleService $googleService, private EventBus $eventBus)
-    {
+    public function __construct(
+        private IGoogleRepository $repository,
+        private GoogleService $googleService,
+        private EventBus $eventBus,
+        private EntityManagerInterface $entityManager,
+    ) {
     }
 
     public function __invoke(SaveOAuth $command): void
@@ -36,12 +41,12 @@ final class SaveOAuthHandler
             $oAuth = GoogleOAuth::create($command->getUnitId(), $token['refresh_token'], $email);
         }
 
-        $this->repository->save($oAuth);
+        $this->entityManager->wrapInTransaction(function () use ($oAuth, $wasInvalid): void {
+            $this->repository->save($oAuth);
 
-        if (! $wasInvalid) {
-            return;
-        }
-
-        $this->eventBus->handle(new OAuthWasRestored($oAuth->getId()));
+            if ($wasInvalid) {
+                $this->eventBus->handle(new OAuthWasRestored($oAuth->getId()));
+            }
+        });
     }
 }

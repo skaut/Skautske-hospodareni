@@ -1,0 +1,17 @@
+{varType App\Components\Payment\MassAddPersonList $personList}
+
+<div class="dropdown mb-3">
+    <button class="btn btn-light btn-sm dropdown-toggle mass-add-unit-filter__toggle" type="button" id="unitDropdown" data-bs-toggle="dropdown"
+            aria-haspopup="true" aria-expanded="false" data-test="mass-add-unit-filter">
+        <i class="fi fi-rr-eye" aria-hidden="true"></i>
+        {if $personList->unitId === null}Všechny jednotky{else}{$personList->unitOptions[$personList->unitId]}{/if}
+    </button>
+    <div class="dropdown-menu mass-add-unit-filter__menu" aria-labelledby="unitDropdown">
+        <a n:href="this filterUnitId => null, page => 1" n:class="dropdown-item, $personList->unitId === null ? active">Všechny jednotky</a>
+        <div class="dropdown-divider"></div>
+        <a n:foreach="$personList->unitOptions as $optionUnitId => $label"
+                n:href="this filterUnitId => $optionUnitId, page => 1"
+                n:class="dropdown-item, $personList->unitId === $optionUnitId ? active">{$label}</a>
+    </div>
+    <div n:if="$personList->unitId !== null" class="small text-body-secondary ms-1">jen osoby přímo z této jednotky, bez podjednotek</div>
+</div>

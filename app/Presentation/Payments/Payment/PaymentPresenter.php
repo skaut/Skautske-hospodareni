@@ -28,6 +28,7 @@ use App\Components\Payment\GroupProgress;
 use App\Components\Payment\GroupUnitControl;
 use App\Components\Payment\ImportDialog;
 use App\Components\Payment\MassAddForm;
+use App\Components\Payment\MassAddPerson;
 use App\Components\Payment\PairButton;
 use App\Components\Payment\PaymentDialog;
 use App\Components\Payment\PaymentEmailMessages;
@@ -72,6 +73,7 @@ use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use Skautis\Wsdl\PermissionException;
 
 use function array_filter;
+use function array_map;
 use function count;
 use function date;
 use function sprintf;
@@ -270,25 +272,22 @@ final class PaymentPresenter extends PaymentsBasePresenter
     }
 
     /** @param null $unitId - NEZBYTNÝ PRO FUNKCI VÝBĚRU JINÉ JEDNOTKY */
-    public function actionMassAdd(int $id, ?int $unitId = null, bool $directMemberOnly = true): void
+    public function actionMassAdd(int $id, ?int $unitId = null, bool $directMemberOnly = true, int $page = 1): void
     {
         $group = $this->group;
 
-        $form = $this['massAddForm'];
-        $list = $this->queryBus->handle(new MembersWithoutPaymentInGroupQuery($this->unitId, $id, $this->directMemberOnly));
-
-        foreach ($list as $p) {
-            if (! $p instanceof Person) {
-                throw new LogicException('Assertion failed.');
-            }
-            $form->addPerson($p->getId(), $p->getEmails(), $p->getName());
-        }
+        $members = $this->queryBus->handle(new MembersWithoutPaymentInGroupQuery($this->unitId, $id, $this->directMemberOnly));
+        $list = $this->createMassAddPersonList(
+            array_map(static fn (Person $member): MassAddPerson => new MassAddPerson($member->getId(), $member->getName()), $members),
+            $page,
+        );
+        $this->addPersonsToMassAddForm($this['massAddForm'], $list);
 
         $this->template->setParameters([
             'unitPairs' => $this->readUnits,
             'group' => $group,
             'id' => $this->id,
-            'showForm' => count($list) !== 0,
+            'personList' => $list,
             'directMemberOnly' => $this->directMemberOnly,
         ]);
     }

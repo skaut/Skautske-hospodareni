@@ -655,7 +655,7 @@ JS, [$selector]);
 
     /**
      * In debug mode a skautIS outage renders the Tracy blue screen with the WsdlException. Without debug mode, as in CI,
-     * the error page redirects to the dashboard with the skautIS unavailable flash message instead.
+     * the error page shows the skautIS unavailable message instead.
      */
     private function buildSkautisWsdlErrorJsCondition(string $textVariable): string
     {

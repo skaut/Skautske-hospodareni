@@ -17,7 +17,6 @@ use App\Model\Payment\Group\Type;
 use App\Model\Payment\Payment\State;
 use App\Model\Payment\Repositories\IBankAccountRepository;
 use App\Model\Payment\Repositories\IGroupRepository;
-use App\Model\Payment\Repositories\IMemberEmailRepository;
 use App\Model\Payment\Repositories\IPaymentRepository;
 use App\Model\Payment\Services\IBankAccountAccessChecker;
 use App\Model\Payment\Services\IOAuthAccessChecker;
@@ -49,7 +48,6 @@ class PaymentService
         private IPaymentRepository $payments,
         private IBankAccountRepository $bankAccounts,
         private IBankAccountAccessChecker $bankAccountAccessChecker,
-        private IMemberEmailRepository $emails,
         private IOAuthAccessChecker $oAuthAccessChecker,
         private IUserRepository $users,
         private VariableSymbolCollisionChecker $variableSymbolCollisionChecker,
@@ -282,7 +280,6 @@ class PaymentService
 
             foreach ($persons as $p) {
                 $result[$p->ID_Person] = (array) $p;
-                $result[$p->ID_Person]['emails'] = $this->emails->findByMember($p->ID_Person);
             }
         }
 

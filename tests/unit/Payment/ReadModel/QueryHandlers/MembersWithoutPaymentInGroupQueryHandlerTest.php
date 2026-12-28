@@ -7,11 +7,8 @@ namespace App\Model\Payment\ReadModel\QueryHandlers;
 use App\Model\Common\Member;
 use App\Model\Common\Repositories\IMemberRepository;
 use App\Model\Common\UnitId;
-use App\Model\DTO\Payment\MemberEmail;
-use App\Model\DTO\Payment\MemberEmailType;
 use App\Model\Payment\PaymentService;
 use App\Model\Payment\ReadModel\Queries\MembersWithoutPaymentInGroupQuery;
-use App\Model\Payment\Repositories\IMemberEmailRepository;
 use Codeception\Test\Unit;
 use Mockery;
 
@@ -32,27 +29,13 @@ final class MembersWithoutPaymentInGroupQueryHandlerTest extends Unit
                 new Member(3, 'Tom', null),
             ]);
 
-        $emailsByMember = [
-            1 => [new MemberEmail('cenda@email.cz', 'email', MemberEmailType::MAIN)],
-            2 => [new MemberEmail('cibule@email.cz', 'email', MemberEmailType::MAIN)],
-        ];
-
-        $emails = Mockery::mock(IMemberEmailRepository::class);
-
-        foreach ($emailsByMember as $memberId => $memberEmails) {
-            $emails->shouldReceive('findByMember')
-                ->once()
-                ->withArgs([$memberId])
-                ->andReturn($memberEmails);
-        }
-
         $paymentService = Mockery::mock(PaymentService::class);
         $paymentService->shouldReceive('getPersonsWithActivePayment')
             ->once()
             ->withArgs([$groupId])
             ->andReturn([3]);
 
-        $handler = new MembersWithoutPaymentInGroupQueryHandler($members, $emails, $paymentService);
+        $handler = new MembersWithoutPaymentInGroupQueryHandler($members, $paymentService);
 
         $result = $handler(new MembersWithoutPaymentInGroupQuery($unitId, $groupId, true));
 

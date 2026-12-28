@@ -38,6 +38,13 @@ interface IParticipantRepository
 
     public function createEventParticipant(SkautisEventId $eventId, NonMemberParticipant $participant): void;
 
+    /**
+     * Loads more people at once, getNonMemberParticipant() called for them is then fast.
+     *
+     * @param int[] $personIds
+     */
+    public function preloadNonMemberParticipants(array $personIds): void;
+
     /** @throws PersonAccessNotAllowed */
     public function getNonMemberParticipant(int $personId): NonMemberParticipant;
 

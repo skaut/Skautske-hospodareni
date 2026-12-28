@@ -8,6 +8,7 @@ use App\Model\Common\Services\EventBus;
 use App\Model\Google\Entity\GoogleOAuth;
 use App\Model\Payment\DomainEvents\OAuthWasRestored;
 use DateTimeImmutable;
+use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
 use Nette\Utils\Strings;
@@ -56,15 +57,16 @@ final class OAuthValidity
     /** Google accepted the token again, e.g. a test e-mail went out after a fix on the side of Google. */
     public function markValid(OAuthId $oAuthId): void
     {
-        $restored = $this->entityManager->getConnection()->executeStatement(
-            'UPDATE google_oauth SET invalid_since = NULL, invalid_reason = NULL WHERE id = ? AND invalid_since IS NOT NULL',
-            [$oAuthId->toString()],
-        );
+        // The announcement releases waiting e-mails; it is made only once, so it must not get lost after the update.
+        $this->entityManager->getConnection()->transactional(function (Connection $connection) use ($oAuthId): void {
+            $restored = $connection->executeStatement(
+                'UPDATE google_oauth SET invalid_since = NULL, invalid_reason = NULL WHERE id = ? AND invalid_since IS NOT NULL',
+                [$oAuthId->toString()],
+            );
 
-        if ($restored === 0) {
-            return;
-        }
-
-        $this->eventBus->handle(new OAuthWasRestored($oAuthId));
+            if ($restored !== 0) {
+                $this->eventBus->handle(new OAuthWasRestored($oAuthId));
+            }
+        });
     }
 }

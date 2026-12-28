@@ -18,6 +18,7 @@ use Codeception\Test\Unit;
 use DateTimeImmutable;
 use InvalidArgumentException;
 use Nette\Utils\ArrayHash;
+use ReflectionClass;
 
 /**
  * Faktura — stavy, hotovostní i bankovní úhrada, e-mailová historie a splatnost.
@@ -44,6 +45,9 @@ final class InvoiceTest extends Unit
         self::assertSame('Tester', $invoice->getIssuedBy());
         self::assertSame('2026-03-01', $invoice->getDateOfTaxPayment()->format('Y-m-d'), 'DUZP se přebírá z datumu vystavení');
         self::assertNull($invoice->getAccountNumber(), 'řada bez bankovního účtu nic nepředá');
+        self::assertNull($invoice->getBankName());
+        self::assertNull($invoice->getIban());
+        self::assertNull($invoice->getBic());
         self::assertSame(InvoiceState::ISSUED, $invoice->getState());
     }
 
@@ -82,6 +86,7 @@ final class InvoiceTest extends Unit
         self::assertFalse($invoice->hasEmailRecipients());
 
         $invoice->updateEmailRecipients([
+            new EmailAddress('jan@example.test'),
             new EmailAddress('jan@example.test'),
             new EmailAddress('eva@example.test'),
         ]);
@@ -138,6 +143,9 @@ final class InvoiceTest extends Unit
         self::assertSame(InvoiceState::PAID, $invoice->getState());
         self::assertTrue($invoice->isPaid());
         self::assertNotNull($invoice->getTransaction());
+        self::assertSame('Hospodář', $invoice->getClosedByUsername());
+        self::assertSame('2026-03-06 12:00:00', $invoice->getClosedAt()?->format('Y-m-d H:i:s'));
+        self::assertFalse($invoice->isOverdue(new DateTimeImmutable('2026-03-21')), 'zaplacená faktura není po splatnosti');
 
         self::assertFalse(
             $invoice->pairWithBankTransaction(new DateTimeImmutable(), 'Hospodář', new Transaction('TX-2', '123456789/0300', 'Jan Novák', null, new ChronosDate('2026-03-06'))),
@@ -187,6 +195,17 @@ final class InvoiceTest extends Unit
         self::assertSame(InvoiceState::PAID, $invoice->getState());
     }
 
+    /** Doctrine vytváří embeddable i pro řádek bez transakce, jen s prázdnými hodnotami. */
+    public function testEmptyTransactionDoesNotMarkInvoiceAsPaid(): void
+    {
+        $invoice = $this->createInvoice();
+
+        $invoice->setTransaction((new ReflectionClass(Transaction::class))->newInstanceWithoutConstructor());
+
+        self::assertFalse($invoice->isPaid());
+        self::assertSame(InvoiceState::ISSUED, $invoice->getState());
+    }
+
     public function testDeliveryIsRecordedOnlyOnce(): void
     {
         $invoice = $this->createInvoice();
@@ -201,6 +220,7 @@ final class InvoiceTest extends Unit
         self::assertSame('2026-03-02 09:00:00', $invoice->getSentAt()?->format('Y-m-d H:i:s'));
         self::assertSame('Hospodář', $invoice->getSentBy());
         self::assertSame('Doručená', $invoice->getStateLabel());
+        self::assertCount(0, $invoice->getSentEmails(), 'ruční předání není e-mail');
     }
 
     public function testEmailAttemptsTrackFailuresAndDeliverInfoEmail(): void
@@ -218,7 +238,23 @@ final class InvoiceTest extends Unit
         $invoice->recordSentEmail($infoType, new DateTimeImmutable('2026-03-03 09:00:00'), 'Hospodář');
 
         self::assertTrue($invoice->hasBeenDelivered(), 'úspěšný informační e-mail znamená doručení');
+        self::assertSame('2026-03-03 09:00:00', $invoice->getSentAt()?->format('Y-m-d H:i:s'));
+        self::assertSame('Hospodář', $invoice->getSentBy());
         self::assertCount(2, $invoice->getSentEmails());
+        self::assertTrue($invoice->getSentEmails()[1]->wasSuccessful());
+    }
+
+    public function testFailedInfoEmailDoesNotDeliverInvoice(): void
+    {
+        $invoice = $this->createInvoice();
+        $infoType = EmailType::get(EmailType::INVOICE_INFO);
+
+        $invoice->recordEmailAttempt($infoType, new DateTimeImmutable('2026-03-02 09:00:00'), 'Hospodář', false, 'SMTP je mimo');
+
+        self::assertFalse($invoice->hasBeenSent());
+        self::assertNull($invoice->getSentAt());
+        self::assertTrue($invoice->hasFailedEmailAttempt($infoType));
+        self::assertSame('SMTP je mimo', $invoice->getSentEmails()[0]->getErrorMessage());
     }
 
     public function testOverdueAndReminderDependOnDueDateAndState(): void
@@ -266,6 +302,14 @@ final class InvoiceTest extends Unit
         self::assertSame('FA00042', $invoice->getInvoiceNumber());
     }
 
+    public function testAnonymousCustomerHasFallbackNameAndNoAddress(): void
+    {
+        $invoice = $this->createInvoice(customer: new InvoiceCustomer('', '', '', '', '', '', ''));
+
+        self::assertSame('Bez identifikace odběratele', $invoice->getCustomerDisplayName());
+        self::assertSame('', $invoice->getCustomer()->getDisplayAddress());
+    }
+
     public function testBankDataSetters(): void
     {
         $invoice = $this->createInvoice();
@@ -285,12 +329,14 @@ final class InvoiceTest extends Unit
         self::assertSame(InvoicePaymentType::CASH, $invoice->getPaymentType());
     }
 
-    private function createInvoice(InvoicePaymentType $paymentType = InvoicePaymentType::TRANSFER): Invoice
-    {
+    private function createInvoice(
+        InvoicePaymentType $paymentType = InvoicePaymentType::TRANSFER,
+        ?InvoiceCustomer $customer = null,
+    ): Invoice {
         return new Invoice(
             $this->createSequence(),
             $this->createSupplier(),
-            $this->createCustomer(),
+            $customer ?? $this->createCustomer(),
             'Tester',
             new DateTimeImmutable('2026-03-20'),
             new DateTimeImmutable('2026-03-01'),

@@ -1,12 +1,15 @@
+{varType App\Model\DTO\Payment\Group $group}
+{varType App\Components\Payment\MassAddPersonList $personList}
+
 {block content}
-<div>
+<div data-test="participants-mass-add-page">
     <div class="card page-heading">
         <div class="card-body">
             <h1 n:inner-block="title" class="h3 mb-2">Přidat osoby z účastníků</h1>
             {include pageLead, default: 'Účastníci, kteří už mají v této skupině platbu, nejsou zobrazeni.', class: 'mb-3'}
             <div class="page-heading-actions d-flex flex-wrap gap-2 align-items-center">
-                <a n:href="default $group->id" class="btn btn-outline-secondary btn-sm">
-                    <i class="fi fi-rr-arrow-left" aria-hidden="true"></i> {$group->name}
+                <a n:href=":Payments:Payment:default $group->id" class="btn btn-light btn-sm payment-mass-add__back">
+                    <i class="fi fi-rr-arrow-left" aria-hidden="true"></i> Zpět na {$group->name}
                 </a>
             </div>
         </div>
@@ -14,9 +17,12 @@
 
     <section class="card">
         <div class="card-body">
-            <h3 class="h5 mb-3">{$unit->getDisplayName()}</h3>
-            {if $showForm}
+            {include '../massAddUnitFilter.latte', personList: $personList}
+
+            {if $personList->persons !== []}
+                {include '../massAddPaginator.latte', paginator: $personList->paginator, label: 'Stránky seznamu osob nad formulářem'}
                 {control massAddForm}
+                {include '../massAddPaginator.latte', paginator: $personList->paginator, label: 'Stránky seznamu osob pod formulářem'}
             {else}
                 <div class="border border-dashed rounded-3 p-3 text-body-secondary">
                     Nejsou dostupní žádní účastníci, kteří by neměli založenou platbu.

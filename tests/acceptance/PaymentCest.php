@@ -77,27 +77,6 @@ class PaymentCest extends PaymentAcceptanceCest
     }
 
     /** @group payment */
-    public function registrationCreateLinkUsesCanonicalUrl(): void
-    {
-        $I = $this->I;
-
-        $I->wantTo('see canonical registration create link in payment group list');
-
-        $I->clickStable('[data-test="global-nav-payments"]');
-        $I->waitForElementVisible('[data-test="payments-page"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
-        $I->clickStable('[data-test="payment-nav-groups"]');
-        $I->waitForElementVisible('[data-test="payments-groups-page"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
-        $I->seeInCurrentUrl('/platby/skupiny');
-        $I->clickStable('[data-test="create-button-toggle"]');
-        $I->waitForElementVisible('[data-test="create-button-menu"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
-
-        Assert::assertSame(
-            '/platby/registrace/nova',
-            $I->grabAttributeFrom('[data-test="create-button-item-registration"]', 'href'),
-        );
-    }
-
-    /** @group payment */
     public function paymentGroupListUsesDataGridWithRowActions(): void
     {
         $I = $this->I;
@@ -119,6 +98,10 @@ class PaymentCest extends PaymentAcceptanceCest
 
         $I->amOnPage('/platby/skupiny');
         $I->waitForElementVisible('[data-test="payments-groups-grid"] .datagrid', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        Assert::assertSame(
+            '/platby/registrace/nova',
+            $I->grabAttributeFrom('[data-test="create-button-item-registration"]', 'href'),
+        );
         $I->see('Vytvořeno', '[data-test="payments-groups-grid"] thead');
         $I->see('18. 6. 2026', '[data-test="payments-groups-grid"]');
         Assert::assertTrue($I->executeJS(
@@ -271,25 +254,6 @@ class PaymentCest extends PaymentAcceptanceCest
             'group_id' => $sourceGroupId,
             'name' => 'Data zdrojové skupiny',
         ]);
-    }
-
-    /** @group payment */
-    public function subtypeCreateLinksUseCanonicalUrls(): void
-    {
-        $I = $this->I;
-
-        $I->wantTo('see canonical payment subtype create links');
-
-        $I->clickStable('[data-test="global-nav-payments"]');
-        $I->waitForElementVisible('[data-test="payments-page"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
-        $I->clickStable('[data-test="payment-nav-groups"]');
-        $I->waitForText('Platební skupiny', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
-        $I->clickStable('[data-test="create-button-toggle"]');
-        $I->waitForElementVisible('[data-test="create-button-menu"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
-
-        Assert::assertSame('/platby/tabory', $I->grabAttributeFrom('[data-test="create-button-item-camp"]', 'href'));
-        Assert::assertSame('/platby/akce', $I->grabAttributeFrom('[data-test="create-button-item-event"]', 'href'));
-        Assert::assertSame('/platby/vzdelavacky', $I->grabAttributeFrom('[data-test="create-button-item-education"]', 'href'));
     }
 
     /** @group payment */

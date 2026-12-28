@@ -27,20 +27,6 @@ class CategoryRepositoryTest extends IntegrationTest
         return [Category::class];
     }
 
-    public function testSaveRootCategory(): void
-    {
-        $category = new Category(1, 'P1 root', Operation::INCOME(), null, MoneyFactory::zero(), 2019);
-
-        $this->repository->save($category);
-
-        $this->entityManager->clear();
-        $category2 = $this->repository->find(1);
-
-        $this->assertSame($category->getLabel(), $category2->getLabel());
-        $this->assertSame([], $category2->getChildren());
-        $this->assertTrue($category->getValue()->equals($category2->getValue()));
-    }
-
     public function testSaveCategoryTree(): void
     {
         $categoryRoot = new Category(1, 'P1 root', Operation::INCOME(), null, MoneyFactory::zero(), 2019);
@@ -53,7 +39,9 @@ class CategoryRepositoryTest extends IntegrationTest
         $categoryRoot2 = $this->repository->find(1);
         $categoryLeaf2 = $this->repository->find(2);
 
+        $this->assertSame($categoryRoot->getLabel(), $categoryRoot2->getLabel());
         $this->assertSame([$categoryLeaf2], $categoryRoot2->getChildren());
+        $this->assertTrue($categoryRoot->getValue()->equals($categoryRoot2->getValue()));
 
         $this->assertSame($categoryLeaf->getLabel(), $categoryLeaf2->getLabel());
         $this->assertSame([], $categoryLeaf2->getChildren());

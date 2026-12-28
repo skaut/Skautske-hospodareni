@@ -87,6 +87,9 @@ class InvoiceCest extends BaseAcceptanceCest
         $I->selectOption('select[name="year"]', (string) $sequenceYear);
         $I->fillField('input[name="description"]', 'Selenium řada '.$sequenceYear);
         $I->selectOption('select[name="bankAccount"]', 'Acceptance');
+        // Selecting the account enables the other pairing field; automatic pairing stays off until the invoicing redesign.
+        $I->waitForElement('input[name="pairingDaysBack"]:not([disabled])', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        $I->seeElementInDOM('input[name="automaticPairingEnabled"][disabled]');
         $I->selectOption('.ui--emailSelectbox', 'test@hospodareni.loc');
         $I->scrollTo('#frm-createForm input[type="submit"]');
         $I->waitForElementClickable('#frm-createForm input[type="submit"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
@@ -95,6 +98,7 @@ class InvoiceCest extends BaseAcceptanceCest
         $I->waitForText('Fakturační řada byla založena.', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
         $I->waitForElementVisible('[data-test="payments-page"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
         $I->seeInCurrentUrl('/platby');
+        $I->seeInDatabase('invoice_sequence', ['sequence' => $sequencePrefix, 'automatic_pairing_enabled' => 0]);
     }
 
     /** @group invoice */

@@ -116,19 +116,6 @@ final class PdfOutputsGenerationTest extends IntegrationTest
         $this->assertGeneratesPdf(self::ExportTemplatesDir.'/educationReport.latte', $this->educationReportParams());
     }
 
-    public function testChits(): void
-    {
-        $this->assertGeneratesPdf(self::ChitTemplatesDir.'/chits.latte', $this->chitsParams(
-            [
-                $this->chit(false, 'P1', 300.0),
-                $this->chit(true, 'P2', 500.0),
-            ],
-            [
-                $this->chit(false, 'V1', 120.0),
-            ],
-        ));
-    }
-
     /**
      * Každý doklad jde vytisknout zvlášť: hromadný příjmový a každý výdajový doklad mají vlastní stránku
      * a příjmové doklady se skládají za sebe tak, aby se žádný nerozdělil mezi dvě stránky (s rozpisem

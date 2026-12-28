@@ -10,12 +10,11 @@ use App\Model\Cashbook\ReadModel\Queries\EducationParticipantListQuery;
 use App\Model\DTO\Participant\Participant;
 use App\Model\Event\SkautisEducationId;
 use App\Model\Payment\PaymentService;
-use App\Model\Payment\ReadModel\Queries\MemberEmailsQuery;
-use App\Model\Unit\ReadModel\Queries\UnitQuery;
 use App\Presentation\Payments\PaymentsBasePresenter as BasePresenter;
 use LogicException;
 
 use function array_filter;
+use function array_map;
 use function in_array;
 
 final class EducationAddParticipantsPresenter extends BasePresenter
@@ -27,8 +26,8 @@ final class EducationAddParticipantsPresenter extends BasePresenter
         parent::__construct();
     }
 
-    /** @param null $unitId - NEZBYTNÝ PRO FUNKCI VÝBĚRU JINÉ JEDNOTKY */
-    public function actionDefault(int $id, ?int $unitId = null): void
+    /** @param int|null $filterUnitId only participants of this unit */
+    public function actionDefault(int $id, ?int $filterUnitId = null, int $page = 1): void
     {
         $this->id = $id;
         $group = $this->model->getGroup($id);
@@ -60,20 +59,16 @@ final class EducationAddParticipantsPresenter extends BasePresenter
             fn (Participant $p) => ! in_array($p->getPersonId(), $personsWithPayment, true),
         );
 
-        foreach ($participants as $p) {
-            $amount = $p->getPayment();
-            $form->addPerson(
-                $p->getPersonId(),
-                $this->queryBus->handle(new MemberEmailsQuery($p->getPersonId())),
-                $p->getDisplayName(),
-                $amount->isZero() ? null : $amount,
-            );
-        }
+        $list = $this->createMassAddPersonList(
+            array_map($this->createMassAddPersonFromParticipant(...), $participants),
+            $page,
+            $filterUnitId,
+        );
+        $this->addPersonsToMassAddForm($form, $list);
 
         $this->template->setParameters([
-            'unit' => $this->queryBus->handle(new UnitQuery($this->getCurrentUnitId()->toInt())),
             'group' => $group,
-            'showForm' => ! empty($participants),
+            'personList' => $list,
         ]);
     }
 

@@ -8,7 +8,6 @@ use App\Model\Common\Repositories\IMemberRepository;
 use App\Model\DTO\Payment\Person;
 use App\Model\Payment\PaymentService;
 use App\Model\Payment\ReadModel\Queries\MembersWithoutPaymentInGroupQuery;
-use App\Model\Payment\Repositories\IMemberEmailRepository;
 
 use function in_array;
 
@@ -16,7 +15,6 @@ final class MembersWithoutPaymentInGroupQueryHandler
 {
     public function __construct(
         private IMemberRepository $members,
-        private IMemberEmailRepository $emails,
         private PaymentService $paymentService,
     ) {
     }
@@ -33,11 +31,7 @@ final class MembersWithoutPaymentInGroupQueryHandler
                 continue;
             }
 
-            $persons[] = new Person(
-                $member->getId(),
-                $member->getName(),
-                $this->emails->findByMember($member->getId()),
-            );
+            $persons[] = new Person($member->getId(), $member->getName());
         }
 
         return $persons;

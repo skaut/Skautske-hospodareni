@@ -6,6 +6,7 @@ namespace App\Presentation\Payments\RegistrationAddMembers;
 
 use App\Components\Factories\Payment\IMassAddFormFactory;
 use App\Components\Payment\MassAddForm;
+use App\Components\Payment\MassAddPerson;
 use App\Model\Payment\PaymentService;
 use App\Model\Utils\MoneyFactory;
 use App\Presentation\Payments\PaymentsBasePresenter as BasePresenter;
@@ -13,7 +14,6 @@ use InvalidArgumentException;
 use LogicException;
 
 use function array_keys;
-use function array_slice;
 use function intdiv;
 
 final class RegistrationAddMembersPresenter extends BasePresenter
@@ -37,13 +37,13 @@ final class RegistrationAddMembersPresenter extends BasePresenter
         $this->readUnits = $this->unitService->getReadUnits($this->user);
     }
 
-    /** @param null $unitId - NEZBYTNÝ PRO FUNKCI VÝBĚRU JINÉ JEDNOTKY */
-    public function actionDefault(int $id, ?int $unitId = null): void
+    /** @param int|null $filterUnitId only people registered in this unit */
+    public function actionDefault(int $id, ?int $filterUnitId = null, int $page = 1): void
     {
         $this->id = $id;
 
         try {
-            $list = $this->model->getPersonsFromRegistrationWithoutPayment(array_keys($this->readUnits), $id);
+            $registeredPersons = $this->model->getPersonsFromRegistrationWithoutPayment(array_keys($this->readUnits), $id);
         } catch (InvalidArgumentException) {
             $this->flashMessage('Neoprávněný přístup ke skupině.', 'danger');
             $this->redirect(':Payments:GroupList:');
@@ -62,10 +62,9 @@ final class RegistrationAddMembersPresenter extends BasePresenter
         if (! $form instanceof MassAddForm) {
             throw new LogicException('Assertion failed.');
         }
-        // performance issue - při větším množství zobrazených osob se nezpracuje formulář
-        $list = array_slice($list, 0, 50);
 
-        foreach ($list as $p) {
+        $persons = [];
+        foreach ($registeredPersons as $p) {
             $totalAmount = MoneyFactory::fromFloat((float) $p['AmountTotal']);
             if ($totalAmount->isZero()) {
                 continue;
@@ -73,19 +72,22 @@ final class RegistrationAddMembersPresenter extends BasePresenter
 
             $stsCount = intdiv((int) $p['AmountServices'], self::STS_PRICE);
 
-            $form->addPerson(
+            $persons[] = new MassAddPerson(
                 $p['ID_Person'],
-                $p['emails'],
                 $p['Person'],
+                isset($p['ID_Unit']) ? (int) $p['ID_Unit'] : null,
+                (string) ($p['Unit'] ?? ''),
                 $totalAmount,
                 $stsCount !== 0 ? $stsCount.'x STS' : '',
             );
         }
 
+        $list = $this->createMassAddPersonList($persons, $page, $filterUnitId);
+        $this->addPersonsToMassAddForm($form, $list);
+
         $this->template->setParameters([
             'group' => $group,
-            'showForm' => ! empty($list),
-            'unitName' => $this->readUnits[$unitId ?? $this->unitId->toInt()],
+            'personList' => $list,
         ]);
     }
 

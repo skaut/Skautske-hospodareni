@@ -15,9 +15,11 @@ use App\Model\Payment\Repositories\IBankAccountRepository;
 use App\Model\Payment\Repositories\IGroupRepository;
 use Codeception\Test\Unit;
 use DateTimeImmutable;
+use Doctrine\ORM\EntityManagerInterface;
 use Helpers;
 use Mockery as m;
 use Nette\Caching\Cache;
+use Skautis\Wsdl\WsdlException;
 
 final class BankAccountServiceTest extends Unit
 {
@@ -88,6 +90,36 @@ final class BankAccountServiceTest extends Unit
         $service->importFromSkautis(10);
     }
 
+    /** Every new account asks skautIS for its unit; when it fails for the second one, the first one must not stay. */
+    public function testImportFromSkautisSavesNothingWhenSkautisFailsInTheMiddle(): void
+    {
+        $repository = m::mock(IBankAccountRepository::class);
+        $repository->shouldReceive('findByUnit')->andReturn([]);
+        $repository->shouldNotReceive('save');
+
+        $importer = m::mock(IBankAccountImporter::class);
+        $importer->shouldReceive('import')
+            ->once()
+            ->andReturn([Helpers::createAccountNumber(), new AccountNumber(null, '2000942152', '2010')]);
+
+        $unitResolver = m::mock(IUnitResolver::class);
+        $unitResolver->shouldReceive('getOfficialUnitId')->with(10)->andReturn(20);
+        $unitResolver->shouldReceive('getOfficialUnitId')
+            ->twice()
+            ->with(20)
+            ->andReturnUsing(static function (): int {
+                static $calls = 0;
+
+                return ++$calls === 1 ? 20 : throw new WsdlException('Could not connect to host');
+            });
+
+        $service = $this->createService(bankAccounts: $repository, unitResolver: $unitResolver, importer: $importer);
+
+        $this->expectException(WsdlException::class);
+
+        $service->importFromSkautis(10);
+    }
+
     public function testImportFromSkautisThrowsWhenNoNewAccountsExist(): void
     {
         $existing = Helpers::createAccountNumber();
@@ -140,6 +172,9 @@ final class BankAccountServiceTest extends Unit
         ?InvoiceSequenceRepository $invoiceSequences = null,
         ?BankTransactionImportBatchRepository $transactionImportBatches = null,
     ): BankAccountService {
+        $entityManager = m::mock(EntityManagerInterface::class);
+        $entityManager->shouldReceive('wrapInTransaction')->andReturnUsing(static fn (callable $save): mixed => $save());
+
         return new BankAccountService(
             $bankAccounts ?? m::mock(IBankAccountRepository::class),
             $groups ?? m::mock(IGroupRepository::class),
@@ -151,6 +186,7 @@ final class BankAccountServiceTest extends Unit
             m::mock(InvoiceRepository::class),
             $invoiceSequences ?? m::mock(InvoiceSequenceRepository::class),
             $transactionImportBatches ?? m::mock(BankTransactionImportBatchRepository::class),
+            $entityManager,
         );
     }
 
