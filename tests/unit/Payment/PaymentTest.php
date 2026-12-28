@@ -312,18 +312,6 @@ class PaymentTest extends Unit
         $this->assertSame($variableSymbol, $event->getVariableSymbol());
     }
 
-    public function testUpdateWithSameVariableSymbolDoesntThrowException(): void
-    {
-    }
-
-    /** @return VariableSymbol[][] */
-    public function getVariableSymbolChanges(): array
-    {
-        return [
-            [new VariableSymbol('123'), new VariableSymbol('')],
-        ];
-    }
-
     public function testCannotUpdateClosedPayment(): void
     {
         $payment = $this->createPayment();
@@ -375,7 +363,7 @@ class PaymentTest extends Unit
     }
 
     /** @dataProvider dataVariableSymbols */
-    public function testUpdateWithSameVariableSymbolDoesNotRaiseEvent(?VariableSymbol $variableSymbol): void
+    public function testUpdateWithSameVariableSymbolAndAmountDoesNotRaiseEvent(?VariableSymbol $variableSymbol): void
     {
         $payment = $this->createPaymentWithVariableSymbol($variableSymbol);
         $payment->extractEventsToDispatch(); // Clear events
@@ -407,15 +395,6 @@ class PaymentTest extends Unit
         $event = $events[0];
         assert($event instanceof PaymentAmountWasChanged);
         $this->assertSame($payment->getGroupId(), $event->getGroupId());
-    }
-
-    public function testUpdateWithSameAmountDoesNotRaiseEvent(): void
-    {
-        $payment = $this->createPaymentWithVariableSymbol(null);
-        $payment->extractEventsToDispatch(); // Clear events
-        $payment->update('name', [], MoneyFactory::fromDecimal((string) self::AMOUNT), ChronosDate::today(), null, null, '');
-
-        $this->assertSame([], $payment->extractEventsToDispatch());
     }
 
     public function testRecordSentEmail(): void

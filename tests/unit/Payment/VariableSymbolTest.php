@@ -74,7 +74,8 @@ class VariableSymbolTest extends Unit
         );
     }
 
-    public function areNotEqual(?VariableSymbol $first, ?VariableSymbol $second): void
+    /** @dataProvider getNotEqualPairs */
+    public function testAreNotEqual(?VariableSymbol $first, ?VariableSymbol $second): void
     {
         $this->assertFalse(VariableSymbol::areEqual($first, $second));
     }

@@ -74,6 +74,7 @@ class AccountancyHelpersTest extends Unit
     /** @return mixed[] */
     public function getNumbers(): array
     {
+        // Pozor: num() odděluje tisíce obyčejnou mezerou, price() nedělitelnou.
         return [
             [1, '1'],
             ['2.2', '2,20'],

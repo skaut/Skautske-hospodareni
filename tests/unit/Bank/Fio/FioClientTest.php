@@ -53,7 +53,7 @@ class FioClientTest extends Unit
         $fio->getTransactions($since, $until, $this->mockAccount());
     }
 
-    public function tesGeneralApiErrorExceptionResultsInTimeoutException(): void
+    public function testGeneralApiErrorExceptionResultsInTimeoutException(): void
     {
         $since = ChronosDate::today();
         $until = ChronosDate::today();

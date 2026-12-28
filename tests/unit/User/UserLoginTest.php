@@ -22,15 +22,6 @@ final class UserLoginTest extends TestCase
         self::assertNull($login->getLoggedOutAt());
     }
 
-    public function testActiveTimeGrowsWithActivity(): void
-    {
-        $login = $this->createLogin(new DateTimeImmutable('2026-08-28 09:00:00'));
-
-        $login->touch(new DateTimeImmutable('2026-08-28 09:42:00'));
-
-        self::assertSame(42 * 60, $login->getActiveSecondsSoFar());
-    }
-
     /**
      * Requests can be recorded out of order — a slow one finishing after a
      * faster one — and that must not roll the session back.

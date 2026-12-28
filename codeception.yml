@@ -16,6 +16,13 @@ paths:
     support: tests/_support
 
 bootstrap: _bootstrap.php
+groups:
+    # Payment classes with their own CI job. The "Payment other" job in .github/workflows/main.yml runs the rest
+    # of the payment group, so a new class that is not listed here still runs in CI.
+    payment-own-job:
+        - tests/acceptance/PaymentCest.php
+        - tests/acceptance/PaymentDetailCest.php
+        - tests/acceptance/PaymentDashboardCest.php
 settings:
     colors: true
     memory_limit: 1024M

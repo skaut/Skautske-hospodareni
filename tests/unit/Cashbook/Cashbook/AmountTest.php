@@ -80,7 +80,7 @@ class AmountTest extends Unit
         ];
     }
 
-    /** @dataProvider getMultiplications */
+    /** @dataProvider getMultiplicationsWithSums */
     public function testCalculateSumsAndMultiplications(string $expression, float $expectedResult): void
     {
         $amount = new Amount($expression);
@@ -93,7 +93,7 @@ class AmountTest extends Unit
         return [
             ['5*5+5', 30.0],
             ['5+5*5', 30.0],
-            ['5*5+5*5', 30.0],
+            ['5*5+5*5', 50.0],
         ];
     }
 

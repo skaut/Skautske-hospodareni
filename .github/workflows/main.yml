@@ -256,6 +256,10 @@ jobs:
           - label: Payment dashboard
             shard: payment-dashboard
             command: make ci-acceptance TEST='--group payment tests/acceptance/PaymentDashboardCest.php'
+          # Everything else in the payment group; the classes with their own job are listed in codeception.yml.
+          - label: Payment other
+            shard: payment-other
+            command: make ci-acceptance TEST='--group payment --skip-group payment-own-job'
           - label: Invoice
             shard: invoice
             command: make ci-acceptance TEST='--group invoice'
