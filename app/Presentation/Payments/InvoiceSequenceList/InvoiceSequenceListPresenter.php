@@ -251,16 +251,18 @@ class InvoiceSequenceListPresenter extends PaymentsBasePresenter
 
         $pairingGroup = $form->addGroup('Bankovní párování', false);
         $form->setCurrentGroup($pairingGroup);
+        // No cron job pairs invoices. Until the invoicing redesign brings it back, nobody can turn it on. Without
+        // data-bank-pairing-field, which would enable the field in the browser once a bank account is selected.
         $form->addCheckbox('automaticPairingEnabled', 'Automaticky párovat úhrady v cronu')
-            ->setOption('description', 'Cron páruje jen řady, které mají tuto volbu výslovně zapnutou.')
-            ->setHtmlAttribute('data-bank-pairing-field', '1');
+            ->setOption('description', 'Automatické párování faktur je dočasně vypnuté. Úhrady spárujete ručně tlačítkem Párovat v seznamu faktur.')
+            ->setDisabled();
         $form->addText('pairingDaysBack', 'Rozšířit hledání zpětně o dnů')
             ->setDefaultValue((string) InvoiceBankService::DAYS_BACK_DEFAULT)
             ->setRequired(false)
             ->setNullable()
             ->addRule(Form::INTEGER, 'Počet dnů musí být celé číslo.')
             ->addRule(Form::MIN, 'Počet dnů musí být alespoň 1.', 1)
-            ->setOption('description', 'Použije se při prvním nebo resetovaném automatickém párování této řady.')
+            ->setOption('description', 'Použije se při prvním nebo resetovaném párování této řady.')
             ->setHtmlAttribute('data-bank-pairing-field', '1');
         $form->setCurrentGroup();
 
@@ -313,7 +315,6 @@ class InvoiceSequenceListPresenter extends PaymentsBasePresenter
             $invoiceSequence->setBankAccount($account);
             $invoiceSequence->setOauthId($oauthId);
             $invoiceSequence->setDefaultDueDate($values->defaultDueDate);
-            $invoiceSequence->setAutomaticPairingEnabled((bool) $values->automaticPairingEnabled);
             $invoiceSequence->setPairingDaysBack(
                 $values->pairingDaysBack !== null && $values->pairingDaysBack !== ''
                     ? (int) $values->pairingDaysBack
@@ -332,7 +333,6 @@ class InvoiceSequenceListPresenter extends PaymentsBasePresenter
 
         $invoiceSequence = InvoiceSequence::fromForm($unit, $values, $account, $oauthId);
         $invoiceSequence->setSequenceId($this->invoiceSequenceRepository->getNextSequenceId($this->unitId, $values->year));
-        $invoiceSequence->setAutomaticPairingEnabled((bool) $values->automaticPairingEnabled);
         $invoiceSequence->setPairingDaysBack(
             $values->pairingDaysBack !== null && $values->pairingDaysBack !== ''
                 ? (int) $values->pairingDaysBack
@@ -486,7 +486,6 @@ class InvoiceSequenceListPresenter extends PaymentsBasePresenter
             'bankAccount' => $invoiceSequence->getBankAccount()?->getId(),
             'oAuthId' => $invoiceSequence->getOauthId()?->toString(),
             'defaultDueDate' => $invoiceSequence->getDefaultDueDate(),
-            'automaticPairingEnabled' => $invoiceSequence->isAutomaticPairingEnabled(),
             'pairingDaysBack' => $invoiceSequence->getPairingDaysBack() ?? InvoiceBankService::DAYS_BACK_DEFAULT,
             'emails' => $emails,
         ];
@@ -595,10 +594,6 @@ class InvoiceSequenceListPresenter extends PaymentsBasePresenter
         $pairingDaysBack = $values->pairingDaysBack;
         if ($pairingDaysBack !== null && $pairingDaysBack !== '' && (int) $pairingDaysBack < 1) {
             $pairingDaysBackControl->addError('Počet dnů musí být alespoň 1.');
-        }
-
-        if ((bool) $values->automaticPairingEnabled && ($values->bankAccount === '' || $values->bankAccount === null)) {
-            $bankAccount->addError('Automatické párování lze zapnout jen pro řadu s bankovním účtem.');
         }
 
         if (! $this->editedSequence instanceof InvoiceSequence) {
