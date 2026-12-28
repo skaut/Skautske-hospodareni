@@ -120,7 +120,7 @@ When modifying older code, preserve local conventions unless they directly confl
 ## Frontend
 
 - TypeScript 5.6 in strict mode.
-- Vite 7 as the only frontend build system.
+- Vite 8 as the only frontend build system.
 - Sass/SCSS and PostCSS/Autoprefixer for styles.
 - Tabler Core 1.4 and Bootstrap 5.3.8 for UI.
 - Naja 1.7 for AJAX and redrawing Nette snippets.

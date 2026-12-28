@@ -5,10 +5,9 @@ declare(strict_types=1);
 namespace App\Presentation\Events\NewEvent;
 
 use App\Model\Auth\Resources\Event as EventResource;
-use App\Model\Event\Commands\Event\CreateEvent;
 use App\Model\Event\ReadModel\Queries\EventScopes;
 use App\Model\Event\ReadModel\Queries\EventTypes;
-use App\Model\Event\ReadModel\Queries\NewestEventId;
+use App\Model\Event\Repositories\IEventRepository;
 use App\Model\Unit\ReadModel\Queries\UnitQuery;
 use App\Model\Unit\Unit;
 use App\MyValidators;
@@ -22,6 +21,11 @@ use function array_map;
 
 final class NewEventPresenter extends BasePresenter
 {
+    public function __construct(private readonly IEventRepository $events)
+    {
+        parent::__construct();
+    }
+
     protected function startup(): void
     {
         parent::startup();
@@ -90,18 +94,16 @@ final class NewEventPresenter extends BasePresenter
         $startDate = $v['start'];
         $endDate = $v['end'];
 
-        $this->commandBus->handle(
-            new CreateEvent(
-                $v['name'],
-                new ChronosDate($startDate),
-                new ChronosDate($endDate),
-                $v->orgID,
-                $v['location'] !== '' ? $v['location'] : null,
-                $v['scope'],
-                $v['type'],
-            ),
+        $eventId = $this->events->create(
+            $v['name'],
+            new ChronosDate($startDate),
+            new ChronosDate($endDate),
+            $v->orgID,
+            $v['location'] !== '' ? $v['location'] : null,
+            $v['scope'],
+            $v['type'],
         );
 
-        $this->redirect('Event:', ['aid' => $this->queryBus->handle(new NewestEventId())]);
+        $this->redirect('Event:', ['aid' => $eventId->toInt()]);
     }
 }

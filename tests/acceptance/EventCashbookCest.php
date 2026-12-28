@@ -81,6 +81,8 @@ class EventCashbookCest extends BaseAcceptanceCest
         $this->I->fillField('Název akce', $this->eventName);
         $this->I->fillField('Od', $today);
         $this->I->click('//body'); // close datepicker
+        // The datepicker must rewrite the date to the format of the server, otherwise the day and month may get swapped.
+        $this->I->seeInField('Od', date('d.m.Y'));
 
         $this->I->fillField('Do', $today);
 
@@ -88,6 +90,8 @@ class EventCashbookCest extends BaseAcceptanceCest
         $this->eventCreated = true;
         $this->I->waitForElement('[data-test="event-detail-page"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
         $this->I->waitForText('Základní údaje', AcceptanceTester::ELEMENT_LOAD_TIMEOUT, 'nav[aria-label="Navigace akce"]');
+        // The detail must belong to the event just created, not to another one created at the same time.
+        $this->I->see($this->eventName, 'h1');
     }
 
     private function checkEventFileActions(): void
