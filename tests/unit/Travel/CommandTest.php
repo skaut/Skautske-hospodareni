@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Model\Travel;
 
+use App\Model\Common\ShouldNotHappen;
 use App\Model\Travel\Command\TransportTravel;
 use App\Model\Travel\Command\TravelDetails;
 use App\Model\Travel\Command\VehicleTravel;
@@ -69,6 +70,16 @@ class CommandTest extends Unit
 
         $total = MoneyFactory::fromFloat($expectedPricePerKm * 420)->add(Money::CZK(50000));
         $this->assertEquals(MoneyFactory::floor($total), $command->calculateTotal());
+    }
+
+    public function testPriceCannotBeCalculatedWithInfiniteConsumption(): void
+    {
+        $vehicle = Mockery::mock(Vehicle::class);
+        $vehicle->shouldReceive('getConsumption')->andReturn(INF);
+
+        $this->expectException(ShouldNotHappen::class);
+
+        $this->createCommand($vehicle)->getFuelPricePerKm();
     }
 
     public function testTotalIsFloored(): void

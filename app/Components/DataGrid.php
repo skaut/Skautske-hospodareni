@@ -94,7 +94,7 @@ class DataGrid extends \Contributte\Datagrid\Datagrid
         return $this->addFilterSelect($name, $label, $this->getYearOptions(), 'year');
     }
 
-    /** @return array<string, string> */
+    /** @return array<int|string, string> */
     private function getYearOptions(): array
     {
         $years = array_map(
