@@ -22,7 +22,9 @@ use function array_reduce;
 use function array_sum;
 use function array_unique;
 use function array_values;
+use function is_numeric;
 use function min;
+use function sprintf;
 
 #[ORM\Entity]
 #[ORM\Table(name: 'tc_commands')]
@@ -274,7 +276,7 @@ class Command
         $distance = $this->getDistance();
 
         return $distance !== 0.0
-            ? $this->getVehiclePrice()->divide((string) $this->getDistance())
+            ? $this->getVehiclePrice()->divide(self::toNumericString($distance))
             : MoneyFactory::zero();
     }
 
@@ -286,10 +288,10 @@ class Command
 
         $distance = $this->getDistance();
 
-        $fuelPrice = $this->fuelPrice->multiply((string) ($distance * $this->vehicle->getConsumption() / 100));
+        $fuelPrice = $this->fuelPrice->multiply(self::toNumericString($distance * $this->vehicle->getConsumption() / 100));
 
         return $this->amortization
-                    ->multiply((string) $distance)
+                    ->multiply(self::toNumericString($distance))
                     ->add($fuelPrice);
     }
 
@@ -306,7 +308,7 @@ class Command
             return MoneyFactory::zero();
         }
 
-        return $this->fuelPrice->multiply((string) ($this->vehicle->getConsumption() / 100));
+        return $this->fuelPrice->multiply(self::toNumericString($this->vehicle->getConsumption() / 100));
     }
 
     public function getId(): int
@@ -412,6 +414,22 @@ class Command
         return array_unique(
             $this->travels->map(fn (Travel $travel) => $travel->getDetails()->getTransportType())->toArray(),
         );
+    }
+
+    /**
+     * Money calculates with numeric strings only, but a float may also be INF or NAN.
+     *
+     * @return numeric-string
+     */
+    private static function toNumericString(float $number): string
+    {
+        $string = (string) $number;
+
+        if (! is_numeric($string)) {
+            throw new ShouldNotHappen(sprintf('Cannot calculate price with "%s"', $string));
+        }
+
+        return $string;
     }
 
     private function getTravelId(): int

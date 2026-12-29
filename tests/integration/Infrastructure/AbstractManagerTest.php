@@ -201,6 +201,7 @@ final class AbstractManagerTest extends IntegrationTest
         $reply = $report->markReplySent('první');
         $this->manager->save($report);
 
+        /** @var ArrayCollection<int, TechnicalErrorReportReply> $collection */
         $collection = new ArrayCollection();
         $this->manager->updateCollectionById(
             $report,
