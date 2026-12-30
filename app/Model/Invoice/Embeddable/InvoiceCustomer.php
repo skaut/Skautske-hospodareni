@@ -43,7 +43,7 @@ class InvoiceCustomer
     }
 
     /**
-     * @param array<string, mixed>|ArrayHash<string, mixed> $customer
+     * @param array<string, mixed>|ArrayHash<mixed> $customer
      */
     public static function fromForm(array|ArrayHash $customer): InvoiceCustomer
     {
