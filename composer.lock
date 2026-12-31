@@ -4160,16 +4160,16 @@
         },
         {
             "name": "nette/di",
-            "version": "v3.2.8",
+            "version": "v3.2.9",
             "source": {
                 "type": "git",
                 "url": "https://github.com/nette/di.git",
-                "reference": "1cfb1c167930957d8dffde5e617e8173a6da5e2d"
+                "reference": "9421d5d77af9fbe9a8ba39f5edc3f0d14f1ee71c"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/nette/di/zipball/1cfb1c167930957d8dffde5e617e8173a6da5e2d",
-                "reference": "1cfb1c167930957d8dffde5e617e8173a6da5e2d",
+                "url": "https://api.github.com/repos/nette/di/zipball/9421d5d77af9fbe9a8ba39f5edc3f0d14f1ee71c",
+                "reference": "9421d5d77af9fbe9a8ba39f5edc3f0d14f1ee71c",
                 "shasum": ""
             },
             "require": {
@@ -4230,41 +4230,41 @@
             ],
             "support": {
                 "issues": "https://github.com/nette/di/issues",
-                "source": "https://github.com/nette/di/tree/v3.2.8"
+                "source": "https://github.com/nette/di/tree/v3.2.9"
             },
-            "time": "2026-10-26T00:44:01+00:00"
+            "time": "2026-11-06T02:57:30+00:00"
         },
         {
             "name": "nette/forms",
-            "version": "v3.3.0",
+            "version": "v3.3.2",
             "source": {
                 "type": "git",
                 "url": "https://github.com/nette/forms.git",
-                "reference": "90aac9e6a55a71a76aaead65bca1129acb41ec84"
+                "reference": "3825812de0a8bbe0c34c5a83cae8060b026c8d03"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/nette/forms/zipball/90aac9e6a55a71a76aaead65bca1129acb41ec84",
-                "reference": "90aac9e6a55a71a76aaead65bca1129acb41ec84",
+                "url": "https://api.github.com/repos/nette/forms/zipball/3825812de0a8bbe0c34c5a83cae8060b026c8d03",
+                "reference": "3825812de0a8bbe0c34c5a83cae8060b026c8d03",
                 "shasum": ""
             },
             "require": {
                 "nette/component-model": "^3.2 || ^4.0",
                 "nette/http": "^3.4",
                 "nette/utils": "^4.1",
-                "php": "8.3 - 8.5"
+                "php": "8.3 - 8.6"
             },
             "conflict": {
-                "latte/latte": "<3.1.4 || >=3.2"
+                "latte/latte": "<3.1.5 || >=3.2"
             },
             "require-dev": {
-                "latte/latte": "^3.1.4",
+                "latte/latte": "^3.1.5",
                 "nette/application": "^3.2",
-                "nette/di": "^3.2",
-                "nette/phpstan-rules": "^1.0",
+                "nette/di": "^3.2.6",
+                "nette/phpstan-rules": "^1.0.7",
                 "nette/tester": "^2.6",
                 "phpstan/extension-installer": "^1.4@stable",
-                "phpstan/phpstan": "^2.1@stable",
+                "phpstan/phpstan": "^2.3@stable",
                 "tracy/tracy": "^2.12"
             },
             "suggest": {
@@ -4294,40 +4294,36 @@
                 {
                     "name": "David Grudl",
                     "homepage": "https://davidgrudl.com"
-                },
-                {
-                    "name": "Nette Community",
-                    "homepage": "https://nette.org/contributors"
                 }
             ],
-            "description": "📝 Nette Forms: generating, validating and processing secure forms in PHP. Handy API, fully customizable, server & client side validation and mature design.",
-            "homepage": "https://nette.org",
+            "description": "📝 Nette Forms: secure forms with one set of validation rules for server and browser, CSRF protection, and rendering done automatically or by hand in Latte.",
+            "homepage": "https://doc.nette.org/forms",
             "keywords": [
                 "Forms",
-                "bootstrap",
+                "client-side validation",
                 "csrf",
-                "javascript",
-                "nette",
-                "validation"
+                "form builder",
+                "form validation",
+                "nette"
             ],
             "support": {
                 "issues": "https://github.com/nette/forms/issues",
-                "source": "https://github.com/nette/forms/tree/v3.3.0"
+                "source": "https://github.com/nette/forms/tree/v3.3.2"
             },
-            "time": "2026-06-28T12:32:44+00:00"
+            "time": "2026-12-03T03:41:39+00:00"
         },
         {
             "name": "nette/http",
-            "version": "v3.4.2",
+            "version": "v3.4.3",
             "source": {
                 "type": "git",
                 "url": "https://github.com/nette/http.git",
-                "reference": "9dc3e7e8713c54024a612496a45ef06a1a2b0595"
+                "reference": "eab2d0fa5ded35bc20d237eff8abd461d5269662"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/nette/http/zipball/9dc3e7e8713c54024a612496a45ef06a1a2b0595",
-                "reference": "9dc3e7e8713c54024a612496a45ef06a1a2b0595",
+                "url": "https://api.github.com/repos/nette/http/zipball/eab2d0fa5ded35bc20d237eff8abd461d5269662",
+                "reference": "eab2d0fa5ded35bc20d237eff8abd461d5269662",
                 "shasum": ""
             },
             "require": {
@@ -4341,7 +4337,7 @@
             "require-dev": {
                 "nette/di": "^3.2",
                 "nette/phpstan-rules": "^1.0",
-                "nette/security": "^3.2",
+                "nette/security": "^3.2 || ^4.0",
                 "nette/tester": "^2.6",
                 "phpstan/extension-installer": "^1.4@stable",
                 "phpstan/phpstan": "^2.2@stable",
@@ -4394,9 +4390,9 @@
             ],
             "support": {
                 "issues": "https://github.com/nette/http/issues",
-                "source": "https://github.com/nette/http/tree/v3.4.2"
+                "source": "https://github.com/nette/http/tree/v3.4.3"
             },
-            "time": "2026-10-23T13:29:19+00:00"
+            "time": "2026-12-16T17:16:18+00:00"
         },
         {
             "name": "nette/mail",
@@ -4548,19 +4544,20 @@
         },
         {
             "name": "nette/php-generator",
-            "version": "v4.2.4",
+            "version": "v4.2.7",
             "source": {
                 "type": "git",
                 "url": "https://github.com/nette/php-generator.git",
-                "reference": "19818e4924f9620d016b874e5b7518e78dbb3b24"
+                "reference": "0af52e45f94ed9513fef5dae030e306bfbe4a713"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/nette/php-generator/zipball/19818e4924f9620d016b874e5b7518e78dbb3b24",
-                "reference": "19818e4924f9620d016b874e5b7518e78dbb3b24",
+                "url": "https://api.github.com/repos/nette/php-generator/zipball/0af52e45f94ed9513fef5dae030e306bfbe4a713",
+                "reference": "0af52e45f94ed9513fef5dae030e306bfbe4a713",
                 "shasum": ""
             },
             "require": {
+                "ext-tokenizer": "*",
                 "nette/utils": "^4.0.6",
                 "php": "8.1 - 8.6"
             },
@@ -4613,22 +4610,22 @@
             ],
             "support": {
                 "issues": "https://github.com/nette/php-generator/issues",
-                "source": "https://github.com/nette/php-generator/tree/v4.2.4"
+                "source": "https://github.com/nette/php-generator/tree/v4.2.7"
             },
-            "time": "2026-10-26T22:16:39+00:00"
+            "time": "2026-12-29T10:25:57+00:00"
         },
         {
             "name": "nette/robot-loader",
-            "version": "v4.1.4",
+            "version": "v4.1.5",
             "source": {
                 "type": "git",
                 "url": "https://github.com/nette/robot-loader.git",
-                "reference": "7198a7e9108b6dedb5929c78c68f68b087cbec7e"
+                "reference": "999f98b3f666651cb67c90cf224c190b77ae613b"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/nette/robot-loader/zipball/7198a7e9108b6dedb5929c78c68f68b087cbec7e",
-                "reference": "7198a7e9108b6dedb5929c78c68f68b087cbec7e",
+                "url": "https://api.github.com/repos/nette/robot-loader/zipball/999f98b3f666651cb67c90cf224c190b77ae613b",
+                "reference": "999f98b3f666651cb67c90cf224c190b77ae613b",
                 "shasum": ""
             },
             "require": {
@@ -4680,9 +4677,9 @@
             ],
             "support": {
                 "issues": "https://github.com/nette/robot-loader/issues",
-                "source": "https://github.com/nette/robot-loader/tree/v4.1.4"
+                "source": "https://github.com/nette/robot-loader/tree/v4.1.5"
             },
-            "time": "2026-10-25T16:47:05+00:00"
+            "time": "2026-12-28T20:04:00+00:00"
         },
         {
             "name": "nette/routing",
@@ -7272,16 +7269,16 @@
         },
         {
             "name": "symfony/polyfill-intl-grapheme",
-            "version": "v1.43.3",
+            "version": "v1.44.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/symfony/polyfill-intl-grapheme.git",
-                "reference": "5a8f33c87aeecffce24e721b5064fab05f4becf8"
+                "reference": "68f4e4ee12c3f5195dc32ba01e9a2fb56c998ea9"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/symfony/polyfill-intl-grapheme/zipball/5a8f33c87aeecffce24e721b5064fab05f4becf8",
-                "reference": "5a8f33c87aeecffce24e721b5064fab05f4becf8",
+                "url": "https://api.github.com/repos/symfony/polyfill-intl-grapheme/zipball/68f4e4ee12c3f5195dc32ba01e9a2fb56c998ea9",
+                "reference": "68f4e4ee12c3f5195dc32ba01e9a2fb56c998ea9",
                 "shasum": ""
             },
             "require": {
@@ -7330,7 +7327,7 @@
                 "shim"
             ],
             "support": {
-                "source": "https://github.com/symfony/polyfill-intl-grapheme/tree/v1.43.3"
+                "source": "https://github.com/symfony/polyfill-intl-grapheme/tree/v1.44.1"
             },
             "funding": [
                 {
@@ -7350,7 +7347,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-10-15T09:18:53+00:00"
+            "time": "2026-12-05T12:29:26+00:00"
         },
         {
             "name": "symfony/polyfill-intl-normalizer",
@@ -8011,16 +8008,16 @@
         },
         {
             "name": "symfony/property-access",
-            "version": "v7.4.8",
+            "version": "v7.4.28",
             "source": {
                 "type": "git",
                 "url": "https://github.com/symfony/property-access.git",
-                "reference": "b7dad9dae8b8a47ef7ecc76c8569e7d8c7d90cfc"
+                "reference": "af995546ed3aa7d5a3f8e86552e5793eb82675a3"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/symfony/property-access/zipball/b7dad9dae8b8a47ef7ecc76c8569e7d8c7d90cfc",
-                "reference": "b7dad9dae8b8a47ef7ecc76c8569e7d8c7d90cfc",
+                "url": "https://api.github.com/repos/symfony/property-access/zipball/af995546ed3aa7d5a3f8e86552e5793eb82675a3",
+                "reference": "af995546ed3aa7d5a3f8e86552e5793eb82675a3",
                 "shasum": ""
             },
             "require": {
@@ -8068,7 +8065,7 @@
                 "reflection"
             ],
             "support": {
-                "source": "https://github.com/symfony/property-access/tree/v7.4.8"
+                "source": "https://github.com/symfony/property-access/tree/v7.4.28"
             },
             "funding": [
                 {
@@ -8088,27 +8085,27 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-03-24T13:12:05+00:00"
+            "time": "2026-12-30T06:42:29+00:00"
         },
         {
             "name": "symfony/property-info",
-            "version": "v7.4.8",
+            "version": "v7.4.28",
             "source": {
                 "type": "git",
                 "url": "https://github.com/symfony/property-info.git",
-                "reference": "ac5e82528b986c4f7cfccbf7764b5d2e824d6175"
+                "reference": "16e2b91554669c156aafd3674350df3d1f4a9abd"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/symfony/property-info/zipball/ac5e82528b986c4f7cfccbf7764b5d2e824d6175",
-                "reference": "ac5e82528b986c4f7cfccbf7764b5d2e824d6175",
+                "url": "https://api.github.com/repos/symfony/property-info/zipball/16e2b91554669c156aafd3674350df3d1f4a9abd",
+                "reference": "16e2b91554669c156aafd3674350df3d1f4a9abd",
                 "shasum": ""
             },
             "require": {
                 "php": ">=8.2",
                 "symfony/deprecation-contracts": "^2.5|^3",
                 "symfony/string": "^6.4|^7.0|^8.0",
-                "symfony/type-info": "^7.4.7|^8.0.7"
+                "symfony/type-info": "^7.4.26|~8.1.14|^8.2.1"
             },
             "conflict": {
                 "phpdocumentor/reflection-docblock": "<5.2|>=7",
@@ -8158,7 +8155,7 @@
                 "validator"
             ],
             "support": {
-                "source": "https://github.com/symfony/property-info/tree/v7.4.8"
+                "source": "https://github.com/symfony/property-info/tree/v7.4.28"
             },
             "funding": [
                 {
@@ -8178,7 +8175,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-03-24T13:12:05+00:00"
+            "time": "2026-12-29T10:02:21+00:00"
         },
         {
             "name": "symfony/service-contracts",
@@ -8335,16 +8332,16 @@
         },
         {
             "name": "symfony/string",
-            "version": "v7.4.22",
+            "version": "v7.4.28",
             "source": {
                 "type": "git",
                 "url": "https://github.com/symfony/string.git",
-                "reference": "8dff7da3a56638f1d189c5368183294102de4ced"
+                "reference": "9c9f9a7787044e1d216a967ca55de6c623b3d899"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/symfony/string/zipball/8dff7da3a56638f1d189c5368183294102de4ced",
-                "reference": "8dff7da3a56638f1d189c5368183294102de4ced",
+                "url": "https://api.github.com/repos/symfony/string/zipball/9c9f9a7787044e1d216a967ca55de6c623b3d899",
+                "reference": "9c9f9a7787044e1d216a967ca55de6c623b3d899",
                 "shasum": ""
             },
             "require": {
@@ -8402,7 +8399,7 @@
                 "utf8"
             ],
             "support": {
-                "source": "https://github.com/symfony/string/tree/v7.4.22"
+                "source": "https://github.com/symfony/string/tree/v7.4.28"
             },
             "funding": [
                 {
@@ -8422,7 +8419,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-10-23T16:51:52+00:00"
+            "time": "2026-12-30T09:44:06+00:00"
         },
         {
             "name": "symfony/translation",
@@ -8608,16 +8605,16 @@
         },
         {
             "name": "symfony/type-info",
-            "version": "v7.4.9",
+            "version": "v7.4.28",
             "source": {
                 "type": "git",
                 "url": "https://github.com/symfony/type-info.git",
-                "reference": "cafeedbf157b890e94ac5b83eaed85595106d5d6"
+                "reference": "e936b4e8d4fad555ae2ebfe090cbaa6b8f92ed84"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/symfony/type-info/zipball/cafeedbf157b890e94ac5b83eaed85595106d5d6",
-                "reference": "cafeedbf157b890e94ac5b83eaed85595106d5d6",
+                "url": "https://api.github.com/repos/symfony/type-info/zipball/e936b4e8d4fad555ae2ebfe090cbaa6b8f92ed84",
+                "reference": "e936b4e8d4fad555ae2ebfe090cbaa6b8f92ed84",
                 "shasum": ""
             },
             "require": {
@@ -8667,7 +8664,7 @@
                 "type"
             ],
             "support": {
-                "source": "https://github.com/symfony/type-info/tree/v7.4.9"
+                "source": "https://github.com/symfony/type-info/tree/v7.4.28"
             },
             "funding": [
                 {
@@ -8687,7 +8684,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-04-22T15:21:55+00:00"
+            "time": "2026-12-29T15:14:15+00:00"
         },
         {
             "name": "symfony/var-exporter",
@@ -8853,16 +8850,16 @@
         },
         {
             "name": "ublaboo/datagrid",
-            "version": "v7.2.0",
+            "version": "v7.3.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/contributte/datagrid.git",
-                "reference": "e5faff043d8ebfdb6d507f817671d30fb38857e4"
+                "reference": "a7cf8601dfc9ebfdb924426bae12a424b0a03930"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/contributte/datagrid/zipball/e5faff043d8ebfdb6d507f817671d30fb38857e4",
-                "reference": "e5faff043d8ebfdb6d507f817671d30fb38857e4",
+                "url": "https://api.github.com/repos/contributte/datagrid/zipball/a7cf8601dfc9ebfdb924426bae12a424b0a03930",
+                "reference": "a7cf8601dfc9ebfdb924426bae12a424b0a03930",
                 "shasum": ""
             },
             "require": {
@@ -8932,7 +8929,7 @@
             ],
             "support": {
                 "issues": "https://github.com/contributte/datagrid/issues",
-                "source": "https://github.com/contributte/datagrid/tree/v7.2.0"
+                "source": "https://github.com/contributte/datagrid/tree/v7.3.0"
             },
             "funding": [
                 {
@@ -8944,7 +8941,7 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-03-17T15:56:42+00:00"
+            "time": "2026-12-14T10:44:47+00:00"
         },
         {
             "name": "vlucas/phpdotenv",
