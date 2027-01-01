@@ -10,10 +10,23 @@ use App\Model\Invoice\Entity\InvoiceSequence;
 use App\Model\Invoice\Enum\InvoicePaymentType;
 use App\Model\Invoice\Repository\InvoiceRepository;
 use App\Model\Payment\Group;
+use App\Model\Payment\InvalidVariableSymbol;
 use App\Model\Payment\Payment;
 use App\Model\Payment\Repositories\IPaymentRepository;
 use App\Model\Payment\VariableSymbol;
 use App\Model\Payment\VariableSymbolCollision;
+use App\Model\Payment\VariableSymbolSeriesCollision;
+
+use function array_filter;
+use function array_key_first;
+use function array_keys;
+use function array_unique;
+use function array_values;
+use function ksort;
+use function sort;
+use function sprintf;
+
+use const ARRAY_FILTER_USE_KEY;
 
 final class VariableSymbolCollisionChecker
 {
@@ -88,6 +101,61 @@ final class VariableSymbolCollisionChecker
         return $collisions;
     }
 
+    /**
+     * Checks that the whole series of consecutive variable symbols is free on the bank account before any of them
+     * is used. Only open payments and invoices take a symbol; the suggested series avoids the paid payments too,
+     * so it does not start in a gap inside the series of another group.
+     *
+     * @throws InvalidVariableSymbol the series does not fit in the digits of a variable symbol
+     */
+    public function findSeriesCollision(?int $bankAccountId, VariableSymbol $first, int $count): ?VariableSymbolSeriesCollision
+    {
+        if ($count < 1) {
+            return null;
+        }
+
+        $last = $first->increment($count - 1);
+
+        if ($bankAccountId === null) {
+            return null;
+        }
+
+        $usedNumbers = [];
+        $takenBy = [];
+
+        foreach ($this->payments->findUsedVariableSymbols($bankAccountId, $first) as $used) {
+            $usedNumbers[$used['number']] = true;
+
+            if ($used['isOpen']) {
+                $takenBy[$used['number']] ??= sprintf($used['isGroupOpen'] ? 'skupina „%s“' : 'uzavřená skupina „%s“', $used['groupName']);
+            }
+        }
+
+        foreach ($this->invoices->findOpenTransferInvoicesForBankAccount($bankAccountId) as $invoice) {
+            $number = $invoice->getVariableSymbol()->toInt();
+
+            if ($number >= $first->toInt()) {
+                $usedNumbers[$number] = true;
+                $takenBy[$number] ??= 'faktura';
+            }
+        }
+
+        ksort($takenBy);
+        $takenInSeries = array_filter($takenBy, static fn (int $number): bool => $number <= $last->toInt(), ARRAY_FILTER_USE_KEY);
+
+        if ($takenInSeries === []) {
+            return null;
+        }
+
+        return new VariableSymbolSeriesCollision(
+            $first,
+            $count,
+            new VariableSymbol((string) array_key_first($takenInSeries)),
+            array_values(array_unique($takenInSeries)),
+            $this->findFreeSeries(array_keys($usedNumbers), $first, $count),
+        );
+    }
+
     public function assertGroupCanUseBankAccount(Group $group, ?BankAccount $bankAccount): void
     {
         if ($bankAccount === null) {
@@ -123,6 +191,30 @@ final class VariableSymbolCollisionChecker
             if ($this->hasCollision($bankAccount->getId(), $variableSymbol, null, $invoice->getId())) {
                 throw VariableSymbolCollision::forBankAccount($variableSymbol);
             }
+        }
+    }
+
+    /** @param list<int> $usedNumbers none of them lower than $from */
+    private function findFreeSeries(array $usedNumbers, VariableSymbol $from, int $count): ?VariableSymbol
+    {
+        sort($usedNumbers);
+        $first = $from->toInt();
+
+        foreach ($usedNumbers as $number) {
+            if ($number >= $first + $count) {
+                break;
+            }
+
+            $first = $number + 1;
+        }
+
+        try {
+            $suggested = new VariableSymbol((string) $first);
+            $suggested->increment($count - 1);
+
+            return $suggested;
+        } catch (InvalidVariableSymbol) {
+            return null;
         }
     }
 

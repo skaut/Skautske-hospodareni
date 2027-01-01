@@ -20,6 +20,9 @@ use function uniqid;
 // phpcs:disable Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
 class PaymentDetailCest extends PaymentAcceptanceCest
 {
+    private const FIRST_SYMBOL_INPUT = '.modal.show [data-test="generate-variable-symbols-first"]';
+    private const GENERATE_SYMBOLS_SUBMIT = '.modal.show .modal-footer [data-test="generate-variable-symbols-submit"]';
+
     /** @group payment */
     public function openPaymentGroupOnCanonicalUrl(): void
     {
@@ -1304,6 +1307,177 @@ JS);
         }
 
         $I->seeNumberOfElements('//*[contains(text(), "Rozděleno z platby #'.$sourcePaymentId.'")]', 2);
+    }
+
+    /** @group payment */
+    public function generatingVariableSymbolsAsksForFreeSeriesWhenTheNextOneIsTaken(): void
+    {
+        $I = $this->I;
+        [$first, $groupId] = $this->haveGroupBlockedByAnotherOne('Selenium Tábor s VS');
+
+        $I->wantTo('choose another series of variable symbols when the generated one is taken');
+
+        $this->openPaymentGroup($groupId);
+        $I->clickStable('[data-test="payment-group-generate-variable-symbols"]');
+        $I->waitForElementVisible('.modal.show [data-test="variable-symbol-collision"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        $I->see((string) ($first + 1), '[data-test="variable-symbol-collision"]');
+        $I->see('skupina „Selenium Tábor s VS“', '[data-test="variable-symbol-collision"]');
+        $I->seeInField(self::FIRST_SYMBOL_INPUT, (string) ($first + 3));
+
+        $I->amGoingTo('go back without any change');
+        $I->clickStable('.modal.show [data-test="generate-variable-symbols-back"]', waitForOverlays: false);
+        $I->waitForElementNotVisible('.modal-backdrop', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        $I->seeNumRecords(2, 'pa_payment', ['group_id' => $groupId, 'variable_symbol' => null]);
+
+        $I->amGoingTo('choose a series that runs into the taken symbols again');
+        $I->clickStable('[data-test="payment-group-generate-variable-symbols"]');
+        $I->waitForElementVisible(self::FIRST_SYMBOL_INPUT, AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        $I->fillFieldStable(self::FIRST_SYMBOL_INPUT, (string) ($first + 2), AcceptanceTester::ELEMENT_LOAD_TIMEOUT, false);
+        $I->clickStable(self::GENERATE_SYMBOLS_SUBMIT, waitForOverlays: false);
+        $I->waitForText('První kolizní VS je '.($first + 2), AcceptanceTester::ELEMENT_LOAD_TIMEOUT, '.modal.show [data-test="generate-variable-symbols-error"]');
+        $I->seeNumRecords(2, 'pa_payment', ['group_id' => $groupId, 'variable_symbol' => null]);
+
+        $I->amGoingTo('choose a free series');
+        $I->fillFieldStable(self::FIRST_SYMBOL_INPUT, (string) ($first + 3), AcceptanceTester::ELEMENT_LOAD_TIMEOUT, false);
+        $I->clickStable(self::GENERATE_SYMBOLS_SUBMIT, waitForOverlays: false);
+        $I->waitForText('Počet dogenerovaných VS: 2', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        $I->seeNumRecords(0, 'pa_payment', ['group_id' => $groupId, 'variable_symbol' => null]);
+        $I->seeInDatabase('pa_payment', ['group_id' => $groupId, 'variable_symbol' => (string) ($first + 3)]);
+        $I->seeInDatabase('pa_payment', ['group_id' => $groupId, 'variable_symbol' => (string) ($first + 4)]);
+    }
+
+    /** @group payment */
+    public function paymentEmailIsSentAfterTakenSeriesIsCorrected(): void
+    {
+        $I = $this->I;
+        $groupName = uniqid('Selenium email taken VS ', true);
+        $this->createGeneralPaymentGroup($groupName);
+        $groupId = (int) $I->grabFromDatabase('pa_group', 'id', ['name' => $groupName]);
+        [$first] = $this->haveGroupBlockedByAnotherOne('Selenium Tábor s VS', $groupId);
+        $paymentId = (int) $I->grabFromDatabase('pa_payment', 'id', ['group_id' => $groupId, 'name' => 'Bez VS 1']);
+        $I->haveInDatabase('pa_payment_email_recipients', ['payment_id' => $paymentId, 'email_address' => 'recipient@example.com']);
+
+        $I->wantTo('send the payment information once the taken series of variable symbols is corrected');
+
+        $this->openPaymentGroup($groupId);
+        $I->clickStable('[data-test="payment-email-action-'.$paymentId.'"]');
+        $I->waitForElementVisible('[data-test="payment-info-email-missing-variable-symbol-warning"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        $I->clickStable('[data-test="payment-info-email-generate-variable-symbols-and-send"]', waitForOverlays: false);
+        $I->waitForElementVisible('.modal.show [data-test="variable-symbol-collision"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        $I->dontSeeElement('[data-test="payment-info-email-missing-variable-symbol-warning"]');
+        $I->dontSeeInDatabase('pa_payment', ['id' => $paymentId, 'variable_symbol' => (string) ($first + 1)]);
+
+        $I->clickStable(self::GENERATE_SYMBOLS_SUBMIT, waitForOverlays: false);
+        $I->waitForText('Počet dogenerovaných VS: 2', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        $I->waitForText('1 e-mail byl zařazen k odeslání.', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        $I->seeInDatabase('pa_payment', ['id' => $paymentId, 'variable_symbol' => (string) ($first + 3)]);
+    }
+
+    /** @group payment */
+    public function newPaymentOffersFreeVariableSymbolWhenTheNextOneIsTaken(): void
+    {
+        $I = $this->I;
+        [$first, $groupId] = $this->haveGroupBlockedByAnotherOne('Selenium Tábor s VS');
+        $symbolInput = '#frm-paymentDialog-form-variableSymbol';
+        $paymentName = uniqid('Selenium nová platba ', true);
+
+        $I->wantTo('add a payment with a free variable symbol when the next one is taken');
+
+        $this->openPaymentGroup($groupId);
+        $this->page->openPaymentDialog();
+        $I->see((string) ($first + 1), '[data-test="variable-symbol-collision"]');
+        $I->see('skupina „Selenium Tábor s VS“', '[data-test="variable-symbol-collision"]');
+        $I->seeInField($symbolInput, (string) ($first + 3));
+
+        $I->fillFieldStable('#frm-paymentDialog-form-name', $paymentName, AcceptanceTester::ELEMENT_LOAD_TIMEOUT, false);
+        $this->page->selectNextWorkdayForDueDate();
+        $I->fillFieldStable($symbolInput, (string) ($first + 2), AcceptanceTester::ELEMENT_LOAD_TIMEOUT, false);
+        $I->clickStable('.modal.show .modal-footer input[name="send"][form="frm-paymentDialog-form"]', waitForOverlays: false);
+        $I->waitForText('VS '.($first + 2).' je na stejném bankovním účtu už obsazený', AcceptanceTester::ELEMENT_LOAD_TIMEOUT, '.modal.show');
+        $I->dontSeeInDatabase('pa_payment', ['name' => $paymentName]);
+
+        $I->fillFieldStable($symbolInput, (string) ($first + 3), AcceptanceTester::ELEMENT_LOAD_TIMEOUT, false);
+        $this->page->submitPayment($paymentName);
+        $I->seeInDatabase('pa_payment', ['name' => $paymentName, 'variable_symbol' => (string) ($first + 3)]);
+    }
+
+    /** @group payment */
+    public function groupFormRefusesTakenVariableSymbols(): void
+    {
+        $I = $this->I;
+        [$first] = $this->haveGroupBlockedByAnotherOne('Selenium Tábor s VS');
+        $groupName = uniqid('Selenium taken next VS ', true);
+
+        $I->wantTo('not save a group whose variable symbols are taken on the chosen bank account');
+
+        $this->page->openGeneralPaymentGroupForm();
+        $this->page->fillGeneralPaymentGroupForm($groupName);
+        $I->fillFieldStable('input[name="nextVs"]', (string) ($first + 1));
+        $I->clickStable('[data-test="payment-group-form-page"] [data-test="payment-group-submit"]');
+        $I->waitForText('Nejbližší volný VS je '.($first + 3), AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        $I->dontSeeInDatabase('pa_group', ['name' => $groupName]);
+
+        $I->fillFieldStable('input[name="nextVs"]', (string) ($first + 3));
+        $this->page->submitPaymentGroupForm();
+        $I->seeInDatabase('pa_group', ['name' => $groupName, 'next_variable_symbol' => (string) ($first + 3)]);
+
+        $I->amGoingTo('connect the bank account to a group with a payment of a taken symbol');
+        $withoutAccountId = $this->createSubtypePaymentGroup('event');
+        $I->updateInDatabase('pa_group', ['bank_account_id' => null], ['id' => $withoutAccountId]);
+        $this->havePayment($withoutAccountId, 'Stejný VS', (string) ($first + 1));
+        $I->amOnPage('/platby/skupiny/'.$withoutAccountId.'/upravit');
+        $I->waitForElementVisible('[data-test="payment-group-form-page"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        $I->selectOption('select[name="bankAccount"]', 'Acceptance');
+        // The form asks to confirm the change of the bank account.
+        $I->executeJS('window.confirm = function () { return true; };');
+        $I->clickStable('[data-test="payment-group-form-page"] [data-test="payment-group-submit"]');
+        $I->waitForText('Vyberte jiný účet, nebo nejdříve upravte VS této platby.', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        $I->seeInDatabase('pa_group', ['id' => $withoutAccountId, 'bank_account_id' => null]);
+    }
+
+    /**
+     * A group with a payment and two payments without a symbol; the two symbols after its payment belong to
+     * another group on the same bank account.
+     *
+     * @return array{int, int} the symbol of the payment and the group
+     */
+    private function haveGroupBlockedByAnotherOne(string $blockingGroupName, ?int $groupId = null): array
+    {
+        $first = random_int(1000000, 8999999) * 10;
+        $groupId ??= $this->createSubtypePaymentGroup('event');
+        $blockingGroupId = $this->createSubtypePaymentGroup('event');
+        $this->I->updateInDatabase('pa_group', ['name' => $blockingGroupName], ['id' => $blockingGroupId]);
+
+        $this->havePayment($groupId, 'S VS', (string) $first);
+        $this->havePayment($groupId, 'Bez VS 1', null);
+        $this->havePayment($groupId, 'Bez VS 2', null);
+        $this->havePayment($blockingGroupId, 'Obsazený VS 1', (string) ($first + 1));
+        $this->havePayment($blockingGroupId, 'Obsazený VS 2', (string) ($first + 2));
+
+        return [$first, $groupId];
+    }
+
+    private function havePayment(int $groupId, string $name, ?string $variableSymbol): int
+    {
+        return $this->I->haveInDatabase('pa_payment', [
+            'group_id' => $groupId,
+            'name' => $name,
+            'amount' => 10000,
+            'due_date' => ChronosDate::today()->addWeekdays(1)->format('Y-m-d'),
+            'variable_symbol' => $variableSymbol,
+            'constant_symbol' => null,
+            'note' => '',
+            'state' => 'preparing',
+        ]);
+    }
+
+    private function openPaymentGroup(int $groupId): void
+    {
+        $this->openPageAndWaitForElementWithSkautisRetry(
+            $this->I,
+            sprintf('/platby/skupiny/%d/platby', $groupId),
+            '[data-test="payment-group-detail-page"]',
+        );
     }
 
     private function haveBankAccount(string $name, string $source, ?string $token, string $number): int

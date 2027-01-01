@@ -15,6 +15,15 @@
         <div class="alert alert-danger">Zadaná platba neexistuje.</div>
     {else}
         <form n:name="form" class="inline-errors">
+            {var $collision = $form['variableSymbol']->getOption('collision')}
+            {if $collision !== null}
+                {include 'VariableSymbolCollision.latte', collision => $collision}
+                <p>
+                    {if $collision->suggestedFirst !== null}Předvyplnili jsme nejbližší volný VS, můžete ho přepsat.{/if}
+                    Zadejte VS mimo už obsazené, nebo skupině <a href="{plink :Payments:Group:edit $groupId}">změňte bankovní účet</a>.
+                </p>
+            {/if}
+
             <div class="mb-3">
                 <label n:name="name"/>
                 {include control $form['name']}
@@ -61,7 +70,7 @@
                         <div class="input-group">
                             {include control $form['variableSymbol']}
                             <div class="input-group-text"
-                                 title="Předvyplněná hodnota je dosavadní nejvyšší hodnota +1"
+                                 title="{$collision === null ? 'Předvyplněná hodnota je dosavadní nejvyšší hodnota +1' : 'Předvyplněná hodnota je nejbližší volný VS'}"
                                  data-bs-toggle="tooltip">
                                 <i class="fi fi-rr-info d-none d-md-inline" aria-hidden="true"></i>
                             </div>

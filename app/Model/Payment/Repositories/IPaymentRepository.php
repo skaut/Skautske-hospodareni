@@ -67,6 +67,13 @@ interface IPaymentRepository
         ?int $excludePaymentId = null,
     ): bool;
 
+    /**
+     * Variable symbols of payments on the bank account from the given one up, without the cancelled payments.
+     *
+     * @return list<array{number: int, isOpen: bool, groupName: string, isGroupOpen: bool}>
+     */
+    public function findUsedVariableSymbols(int $bankAccountId, VariableSymbol $from): array;
+
     /** @return Payment[] */
     public function findOpenByBankAccount(int $bankAccountId): array;
 

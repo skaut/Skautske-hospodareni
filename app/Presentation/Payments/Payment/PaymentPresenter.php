@@ -7,6 +7,7 @@ namespace App\Presentation\Payments\Payment;
 use App\Components\DataGrid;
 use App\Components\Factories\Payment\IBulkEmailRecipientsDialogFactory;
 use App\Components\Factories\Payment\IEmailButtonFactory;
+use App\Components\Factories\Payment\IGenerateVariableSymbolsDialogFactory;
 use App\Components\Factories\Payment\IGroupUnitControlFactory;
 use App\Components\Factories\Payment\IImportDialogFactory;
 use App\Components\Factories\Payment\IMassAddFormFactory;
@@ -24,6 +25,7 @@ use App\Components\Payment\BankAccountDetail\BankAccountManualPairingOutcome;
 use App\Components\Payment\BankAccountDetail\BankAccountManualPairingService;
 use App\Components\Payment\BulkEmailRecipientsDialog;
 use App\Components\Payment\EmailButton;
+use App\Components\Payment\GenerateVariableSymbolsDialog;
 use App\Components\Payment\GroupProgress;
 use App\Components\Payment\GroupUnitControl;
 use App\Components\Payment\ImportDialog;
@@ -117,6 +119,7 @@ final class PaymentPresenter extends PaymentsBasePresenter
         private IRemoveGroupDialogFactory $removeGroupDialogFactory,
         private IPaymentDialogFactory $paymentDialogFactory,
         private IPaymentInfoEmailDialogFactory $paymentInfoEmailDialogFactory,
+        private IGenerateVariableSymbolsDialogFactory $generateVariableSymbolsDialogFactory,
         private IImportDialogFactory $importDialogFactory,
         private IPaymentNoteDialogFactory $paymentNoteDialogFactory,
         private IPaymentListFactory $paymentListFactory,
@@ -294,20 +297,7 @@ final class PaymentPresenter extends PaymentsBasePresenter
 
     public function handleGenerateVs(): void
     {
-        try {
-            $nextVS = $this->model->getNextVS($this->id);
-            if ($nextVS === null) {
-                $this->flashMessage('Vyplňte VS libovolné platbě a další pak již budou dogenerovány způsobem +1.', 'warning');
-                $this->redirect('this');
-            }
-
-            $numberOfUpdatedVS = $this->model->generateVs($this->id);
-            $this->flashMessage('Počet dogenerovaných VS: '.$numberOfUpdatedVS, 'success');
-            $this->redirect('this');
-        } catch (InvalidVariableSymbol $exception) {
-            $this->flashMessage('Nelze vygenerovat následující VS: \''.$exception->getInvalidValue().'\'', 'danger');
-            $this->redirect('this');
-        }
+        $this['generateVariableSymbolsDialog']->generate();
     }
 
     public function handleExport(): void
@@ -489,6 +479,21 @@ final class PaymentPresenter extends PaymentsBasePresenter
         $dialog = $this->paymentInfoEmailDialogFactory->create($this->id);
         $dialog->onSuccess[] = function (): void {
             $this->redrawPaymentAndBankAccountGrids();
+        };
+        $dialog->onGenerateVariableSymbolsRequested[] = function (): void {
+            $this['generateVariableSymbolsDialog']->generate(true);
+        };
+
+        return $dialog;
+    }
+
+    protected function createComponentGenerateVariableSymbolsDialog(): GenerateVariableSymbolsDialog
+    {
+        $dialog = $this->generateVariableSymbolsDialogFactory->create($this->id);
+        $dialog->onSuccess[] = function (bool $sendPaymentInfo): void {
+            if ($sendPaymentInfo) {
+                $this['paymentInfoEmailDialog']->sendPaymentInfoEmails();
+            }
         };
 
         return $dialog;

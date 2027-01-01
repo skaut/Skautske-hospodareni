@@ -1,0 +1,11 @@
+{parameters App\Model\Payment\VariableSymbolSeriesCollision $collision}
+{* The alert lays its children out in a row, so its content stays in one block. *}
+<div class="alert alert-warning mb-3" role="alert" data-test="variable-symbol-collision">
+    <div>
+        <strong>Generovaná řada VS je už obsazená.</strong>
+        <p class="mb-0 mt-1">
+            První kolizní VS je <strong>{$collision->collidingSymbol}</strong>.
+            Obsazené VS na stejném bankovním účtu používá: {implode(', ', $collision->occupiedBy)}.
+        </p>
+    </div>
+</div>

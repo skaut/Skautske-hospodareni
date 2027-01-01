@@ -11,18 +11,22 @@ use App\Model\Payment\Repositories\IGroupRepository;
 use App\Model\Payment\VariableSymbol;
 use App\Model\Unit\ReadModel\Queries\UnitQuery;
 use App\Model\Unit\Unit;
-use DateTimeImmutable;
 use LogicException;
 use Nette\Utils\Strings;
 
 use function array_filter;
+use function array_map;
 use function count;
+use function in_array;
 use function ltrim;
 use function str_replace;
 
 class NextVariableSymbolSequenceQueryHandler
 {
     private const UNIT_PART_LENGTH = 3;
+
+    /** The part of the symbol with the order of the group has two digits. */
+    private const MAX_GROUP_INCREMENT = 99;
 
     public function __construct(private IGroupRepository $groups, private QueryBus $queryBus)
     {
@@ -31,30 +35,32 @@ class NextVariableSymbolSequenceQueryHandler
     public function __invoke(NextVariableSymbolSequenceQuery $query): ?VariableSymbol
     {
         $now = $query->getNow();
-        $groupIncrementPart = $this->getGroupIncrement($query->getUnitId(), $now);
-
-        if (Strings::length($groupIncrementPart) > 2) {
-            return null;
-        }
-
+        $groups = $this->getGroupsCreatedInYear($query->getUnitId(), $now->format('Y'));
+        $usedSymbols = array_map(
+            static fn (Group $group): ?int => $group->getPaymentDefaults()->getNextVariableSymbol()?->toInt(),
+            $groups,
+        );
         $unitPart = $this->getLastDigitsOfUnitNumber($query->getUnitId());
 
-        return new VariableSymbol($now->format('y').$unitPart.$groupIncrementPart.'001');
+        // After a group is removed, the number of groups leads to the series of another one, which is skipped.
+        for ($increment = count($groups) + 1; $increment <= self::MAX_GROUP_INCREMENT; ++$increment) {
+            $symbol = new VariableSymbol($now->format('y').$unitPart.Strings::padLeft((string) $increment, 2, '0').'001');
+
+            if (! in_array($symbol->toInt(), $usedSymbols, true)) {
+                return $symbol;
+            }
+        }
+
+        return null;
     }
 
-    private function getGroupIncrement(int $unitId, DateTimeImmutable $now): string
+    /** @return Group[] */
+    private function getGroupsCreatedInYear(int $unitId, string $year): array
     {
-        $currentYear = $now->format('Y');
-
-        $groups = $this->groups->findByUnits([$unitId], false);
-        $groups = array_filter(
-            $groups,
-            function (Group $group) use ($currentYear): bool {
-                return $group->getCreatedAt() !== null && $group->getCreatedAt()->format('Y') === $currentYear;
-            },
+        return array_filter(
+            $this->groups->findByUnits([$unitId], false),
+            static fn (Group $group): bool => $group->getCreatedAt()?->format('Y') === $year,
         );
-
-        return Strings::padLeft((string) (count($groups) + 1), 2, '0');
     }
 
     private function getLastDigitsOfUnitNumber(int $unitId): string

@@ -173,7 +173,7 @@
                                 : []
                     }
                     <span n:attr="$attrs">
-                        <a n:href="generateVS!" n:class="$nextVS === null ? disabled, btn, btn-light, btn-sm">Dogenerovat VS</a>
+                        <a n:href="generateVs!" n:class="$nextVS === null ? disabled, ajax, btn, btn-light, btn-sm" data-test="payment-group-generate-variable-symbols">Dogenerovat VS</a>
                     </span>
                     {include '../../../Components/templates/FileActionButton.latte',
                         label => 'Stáhnout Excel',
@@ -219,6 +219,7 @@
             {control importDialog}
             {control splitPaymentDialog}
             {control paymentInfoEmailDialog}
+            {control generateVariableSymbolsDialog}
             {control bulkEmailRecipientsDialog}
         {/if}
 
