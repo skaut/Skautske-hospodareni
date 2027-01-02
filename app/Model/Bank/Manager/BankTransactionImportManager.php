@@ -12,6 +12,7 @@ use App\Model\Bank\Repository\BankTransactionRepository;
 use App\Model\Bank\Transaction;
 use App\Model\Infrastructure\Manager\AbstractManager;
 use DateTimeImmutable;
+use Doctrine\DBAL\LockMode;
 
 use function array_filter;
 use function array_map;
@@ -81,6 +82,10 @@ final class BankTransactionImportManager extends AbstractManager
         DateTimeImmutable $importedAt,
         ?BankTransactionImportBatch $batch = null,
     ): int {
+        // Two people may open the same account at once. The second import waits here and then finds the transactions
+        // of the first one, otherwise both would insert them and the unique key would refuse the second.
+        $this->lock($bankAccount, LockMode::PESSIMISTIC_WRITE);
+
         // Kromě aktuálního klíče se hledá i klíč z dřívější implementace parseru, aby znovunahrání
         // dříve importovaného souboru nevytvořilo duplicity.
         $existingKeys = $this->bankTransactions->findExistingTransactionKeys(

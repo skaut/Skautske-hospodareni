@@ -18,7 +18,10 @@ use App\Model\Bank\Transaction;
 use App\Model\Infrastructure\Repositories\Payment\BankAccountRepository as LegacyBankAccountRepository;
 use App\Model\Payment\Fio\IFioClient;
 use App\Model\Payment\IUnitResolver;
+use App\Model\Utils\MoneyFactory;
 use DateTimeImmutable;
+use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Exception\LockWaitTimeoutException;
 use Helpers;
 use IntegrationTest;
 use InvalidArgumentException;
@@ -187,6 +190,56 @@ final class BankTransactionServiceTest extends IntegrationTest
             static fn (BankTransactionImportBatch $batch): int => $batch->getTransactionCount(),
             $batches,
         ));
+    }
+
+    /**
+     * Two people open the same account at once. Without the lock the second import would not see the transactions
+     * of the first one and would end with a violation of the unique key.
+     */
+    public function testImportWaitsForAnotherImportOfTheSameAccount(): void
+    {
+        $account = new BankAccount(
+            1,
+            'FIO účet',
+            Helpers::createAccountNumber(),
+            'token',
+            new DateTimeImmutable(),
+            m::mock(IUnitResolver::class, ['getOfficialUnitId' => 1]),
+            BankTransactionSource::FIO,
+        );
+        $this->bankAccounts->save($account);
+        $transaction = new Transaction(
+            'fio-1',
+            BankTransactionSource::FIO,
+            new DateTimeImmutable('2026-12-12'),
+            MoneyFactory::fromDecimal('100'),
+            '2000942144/2010',
+            'Plátce',
+            123,
+            null,
+            null,
+            '1',
+        );
+        $importManager = new BankTransactionImportManager($this->entityManager, $this->bankTransactions);
+        self::assertSame(1, $importManager->importFioTransactions($account, [$transaction], new DateTimeImmutable()));
+        self::assertSame(0, $importManager->importFioTransactions($account, [$transaction], new DateTimeImmutable()));
+
+        $connection = $this->entityManager->getConnection();
+        $connection->executeStatement('SET SESSION innodb_lock_wait_timeout = 1');
+        $otherImport = DriverManager::getConnection($connection->getParams());
+        $otherImport->beginTransaction();
+        $otherImport->fetchOne('SELECT id FROM pa_bank_account WHERE id = ? FOR UPDATE', [$account->getId()]);
+
+        try {
+            // Nothing new to insert, so only the lock of the account can make it wait.
+            $importManager->importFioTransactions($account, [$transaction], new DateTimeImmutable());
+            self::fail('The import did not wait for the other one.');
+        } catch (LockWaitTimeoutException) {
+            self::assertTrue($otherImport->isTransactionActive());
+        } finally {
+            $otherImport->rollBack();
+            $otherImport->close();
+        }
     }
 
     public function testRejectsImportForDifferentBankAccountThanStatementHeader(): void
