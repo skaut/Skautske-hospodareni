@@ -1,8 +1,10 @@
-{* Dědí přímo z výchozí šablony gridu: sdílená datagrid.latte vypouští patičku se stránkováním. *}
-{extends $originalTemplate}
+{extends $baseTemplate}
 
-{block data}
-    <div class="table-responsive">
-        {include parent}
-    </div>
+{block table-class}table table-vcenter table-hover table-striped bug-report-grid{/block}
+
+{* Sdílená šablona patičku vypouští, tento seznam v ní má stránkování. *}
+{block tfoot}
+    <tfoot n:snippet="pagination">
+        {include pagination}
+    </tfoot>
 {/block}
