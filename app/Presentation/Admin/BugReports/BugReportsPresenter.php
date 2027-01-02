@@ -360,8 +360,6 @@ final class BugReportsPresenter extends \App\Presentation\Admin\AdminBasePresent
         $grid->addColumnText('description', 'Popis')
             ->setRenderer(static fn (TechnicalErrorReport $report): string => Strings::truncate($report->getDescription(), 90))
             ->setFilterText();
-        $grid->addColumnText('notificationSentAt', 'E-mail')
-            ->setRenderer(static fn (TechnicalErrorReport $report): string => $report->wasNotificationSent() ? 'Odesláno' : 'Chyba');
 
         $grid->addAction('detail', '', 'detail', ['id' => 'id'])
             ->setIcon('fi fi-rr-eye')
