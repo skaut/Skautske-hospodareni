@@ -92,7 +92,13 @@ final class PaymentDialogTest extends Unit
             ->with(self::PAYMENT_ID)
             ->andReturn($payment);
 
-        $dialog = new PaymentDialog(self::GROUP_ID, Mockery::mock(CommandBus::class), $queryBus, $paymentService);
+        $dialog = new PaymentDialog(
+            self::GROUP_ID,
+            Mockery::mock(CommandBus::class),
+            $queryBus,
+            $paymentService,
+            new VariableSymbolMessages($paymentService, $queryBus),
+        );
         $dialog->paymentId = self::PAYMENT_ID;
 
         $form = (new ReflectionMethod($dialog, 'createComponentForm'))->invoke($dialog);

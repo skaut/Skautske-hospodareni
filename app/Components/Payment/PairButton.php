@@ -74,15 +74,17 @@ class PairButton extends BaseControl
     /**
      * Select groups to pair.
      *
-     * @param int[] $groupIds
+     * @param int[] $groupIds         only groups the user may edit, as pairing completes their payments
+     * @param int   $overviewDaysBack days of the bank overview shown on the same page, 0 without it
      */
-    public function setGroups(array $groupIds): void
+    public function setGroups(array $groupIds, int $overviewDaysBack = 0): void
     {
         $this->scope = new GroupPairButtonScope(
             $this->payments,
             $this->bankService,
             $this->bankAccountSupport,
             $groupIds,
+            $overviewDaysBack,
         );
     }
 
@@ -153,8 +155,8 @@ class PairButton extends BaseControl
             foreach ($this->scope->pair($daysBack) as $message) {
                 $this->getPresenter()->flashMessage($message->message, $message->type);
             }
-        } catch (BankTimeout) {
-            $this->getPresenter()->flashMessage(BankPairingUiMessages::TIMEOUT_MESSAGE, 'danger');
+        } catch (BankTimeout $exception) {
+            $this->getPresenter()->flashMessage(BankPairingUiMessages::timeoutMessage($exception), 'danger');
         } catch (BankTimeLimit) {
             $this->getPresenter()->flashMessage(BankPairingUiMessages::TIME_LIMIT_MESSAGE, 'danger');
         } catch (BankWrongTokenAccount $e) {

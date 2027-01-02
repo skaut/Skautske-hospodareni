@@ -7,9 +7,7 @@ namespace App\Components\Payment;
 use App\Components\Dialog;
 use App\Model\DTO\Payment\Payment;
 use App\Model\Payment\EmailType;
-use App\Model\Payment\InvalidVariableSymbol;
 use App\Model\Payment\Mailing\PaymentEmailQueue;
-use App\Model\Payment\MissingVariableSymbol;
 use App\Model\Payment\PaymentService;
 use Nette\Application\Attributes\Persistent;
 
@@ -20,11 +18,17 @@ use function count;
 use function explode;
 use function implode;
 
-/** @method void onSuccess() */
+/**
+ * @method void onSuccess()
+ * @method void onGenerateVariableSymbolsRequested()
+ */
 final class PaymentInfoEmailDialog extends Dialog
 {
     /** @var callable[] */
     public array $onSuccess = [];
+
+    /** @var callable[] called to generate the symbols and to call sendPaymentInfoEmails() once they are ready */
+    public array $onGenerateVariableSymbolsRequested = [];
 
     /** Comma-separated payment IDs because persistent parameters do not support arrays. */
     #[Persistent]
@@ -55,27 +59,25 @@ final class PaymentInfoEmailDialog extends Dialog
 
     public function handleGenerateVariableSymbolsAndSend(): void
     {
-        try {
-            if ($this->paymentService->getNextVS($this->groupId) === null) {
-                throw new MissingVariableSymbol();
-            }
+        // Closed without redrawing: the dialog asking for another series replaces this one in the page.
+        $this->opened = false;
+        $this->onGenerateVariableSymbolsRequested();
+    }
 
-            $this->paymentService->generateVs($this->groupId);
-        } catch (MissingVariableSymbol) {
-            $this->flashMessage('VS nelze dogenerovat. Vyplňte nejdříve VS alespoň jedné platbě.', 'warning');
-            $this->getPresenter()->redrawControl('flash');
-            $this->redrawControl();
+    /** The e-mails of the chosen payments wait in the queue (PaymentEmailQueue). */
+    public function sendPaymentInfoEmails(): void
+    {
+        $type = EmailType::get(EmailType::PAYMENT_INFO);
+        $paymentIds = array_map(static fn (Payment $payment): int => $payment->getId(), $this->payments());
+        $dispatch = $this->emailQueue->send($this->groupId, $type, $paymentIds);
 
-            return;
-        } catch (InvalidVariableSymbol $exception) {
-            $this->flashMessage('Nelze vygenerovat následující VS: \''.$exception->getInvalidValue().'\'', 'danger');
-            $this->getPresenter()->redrawControl('flash');
-            $this->redrawControl();
-
-            return;
+        foreach (PaymentEmailMessages::forDispatch($dispatch, $type) as [$message, $flashType]) {
+            $this->flashMessage($message, $flashType);
         }
 
-        $this->sendPaymentInfoEmails();
+        $this->onSuccess();
+        $this->hide();
+        $this->getPresenter()->redirect('this');
     }
 
     protected function beforeRender(): void
@@ -119,21 +121,5 @@ final class PaymentInfoEmailDialog extends Dialog
             'intval',
             array_filter(explode(',', $this->paymentIds), 'is_numeric'),
         );
-    }
-
-    /** The e-mails wait in the queue (PaymentEmailQueue). */
-    private function sendPaymentInfoEmails(): void
-    {
-        $type = EmailType::get(EmailType::PAYMENT_INFO);
-        $paymentIds = array_map(static fn (Payment $payment): int => $payment->getId(), $this->payments());
-        $dispatch = $this->emailQueue->send($this->groupId, $type, $paymentIds);
-
-        foreach (PaymentEmailMessages::forDispatch($dispatch, $type) as [$message, $flashType]) {
-            $this->flashMessage($message, $flashType);
-        }
-
-        $this->onSuccess();
-        $this->hide();
-        $this->getPresenter()->redirect('this');
     }
 }

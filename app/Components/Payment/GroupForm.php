@@ -23,6 +23,8 @@ use App\Model\Payment\ReadModel\Queries\BankAccount\BankAccountsAccessibleByUnit
 use App\Model\Payment\ReadModel\Queries\GroupEmailQuery;
 use App\Model\Payment\ReadModel\Queries\NextVariableSymbolSequenceQuery;
 use App\Model\Payment\ReadModel\Queries\OAuthsAccessibleByGroupsQuery;
+use App\Model\Payment\VariableSymbol;
+use App\Model\Payment\VariableSymbolCollision;
 use App\Model\TaskQueue\ReadModel\Queries\CountWaitingTasksQuery;
 use App\Model\TaskQueue\TaskScope;
 use App\Model\Unit\ReadModel\Queries\UnitsDetailQuery;
@@ -36,6 +38,7 @@ use DateTimeImmutable;
 use LogicException;
 use Nette\Application\UI\Form;
 use Nette\Forms\Container;
+use Nette\Forms\Controls\BaseControl as FormControl;
 use Nette\Forms\Controls\Checkbox;
 use Nette\Forms\Controls\SelectBox;
 use Nette\Forms\Controls\TextBase;
@@ -66,6 +69,7 @@ final class GroupForm extends BaseControl
         private ?int $cloneSourceGroupId,
         private PaymentService $model,
         private QueryBus $queryBus,
+        private VariableSymbolMessages $variableSymbolMessages,
     ) {
     }
 
@@ -216,6 +220,10 @@ final class GroupForm extends BaseControl
     {
         $v = $form->getValues(ArrayHash::class);
 
+        if ($this->addErrorOfTakenNextVariableSymbol($form, $v)) {
+            return;
+        }
+
         $originalGroupData = $this->buildDefaultsFromGroup($this->bankAccountItems(), $this->oAuthItems());
 
         $paymentDefaults = new PaymentDefaults(
@@ -247,18 +255,24 @@ final class GroupForm extends BaseControl
         }
 
         if ($this->groupId !== null) {// EDIT
-            $this->model->updateGroup(
-                $this->groupId,
-                $v->name,
-                $paymentDefaults,
-                $emails,
-                $oAuthId,
-                $v->bankAccount,
-                $remindersEnabled,
-                (bool) $v->automaticPairingEnabled,
-                $v->pairingDaysBack !== null && $v->pairingDaysBack !== '' ? (int) $v->pairingDaysBack : null,
-                $reminderDaysAfterDue,
-            );
+            try {
+                $this->model->updateGroup(
+                    $this->groupId,
+                    $v->name,
+                    $paymentDefaults,
+                    $emails,
+                    $oAuthId,
+                    $v->bankAccount,
+                    $remindersEnabled,
+                    (bool) $v->automaticPairingEnabled,
+                    $v->pairingDaysBack !== null && $v->pairingDaysBack !== '' ? (int) $v->pairingDaysBack : null,
+                    $reminderDaysAfterDue,
+                );
+            } catch (VariableSymbolCollision $exception) {
+                $this->addFieldError($form, 'bankAccount', $exception->getMessage().' Vyberte jiný účet, nebo nejdříve upravte VS této platby.');
+
+                return;
+            }
 
             $this->flashMessage('Skupina byla upravena');
             $this->warnAboutWaitingReminders($originalGroupData, $remindersEnabled && $reminderDaysAfterDue !== null);
@@ -281,6 +295,36 @@ final class GroupForm extends BaseControl
         }
 
         $this->getPresenter()->redirect(':Payments:Payment:default', ['id' => $this->groupId]);
+    }
+
+    /** Payments of the group get their symbols from this one, so it must not be taken on the chosen bank account. */
+    private function addErrorOfTakenNextVariableSymbol(BaseForm $form, ArrayHash $values): bool
+    {
+        $nextVariableSymbol = $values->nextVs ?? null;
+
+        if (! $nextVariableSymbol instanceof VariableSymbol || $values->bankAccount === null) {
+            return false;
+        }
+
+        $collision = $this->model->findVsSeriesCollision($values->bankAccount, $nextVariableSymbol, 1);
+
+        if ($collision === null) {
+            return false;
+        }
+
+        $this->addFieldError($form, 'nextVs', $this->variableSymbolMessages->occupied($collision));
+
+        return true;
+    }
+
+    private function addFieldError(BaseForm $form, string $field, string $message): void
+    {
+        $control = $form[$field];
+        if (! $control instanceof FormControl) {
+            throw new LogicException('Assertion failed.');
+        }
+
+        $control->addError($message);
     }
 
     /**

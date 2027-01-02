@@ -15,7 +15,6 @@ services:
     - App\Model\Bank\Manager\BankTransactionImportManager
     - App\Model\Payment\UnitResolverStub
     - App\Model\Payment\BankAccountImporterStub
-    - Nette\Caching\Cache
     - Stubs\UnitRepositoryStub
 
 includes:

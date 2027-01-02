@@ -14,12 +14,16 @@ use function count;
 
 final class GroupPairButtonScope implements PairButtonScope
 {
-    /** @param int[] $groupIds */
+    /**
+     * @param int[] $groupIds
+     * @param int   $overviewDaysBack days of the bank overview shown on the same page, 0 without it
+     */
     public function __construct(
         private readonly PaymentService $payments,
         private readonly BankService $bankService,
         private readonly PairButtonBankAccountSupport $bankAccountSupport,
         private readonly array $groupIds,
+        private readonly int $overviewDaysBack = 0,
     ) {
     }
 
@@ -49,11 +53,17 @@ final class GroupPairButtonScope implements PairButtonScope
 
     public function getDisabledReason(): string
     {
+        if ($this->groupIds === []) {
+            return 'Nemáte žádnou platební skupinu, u které můžete párovat úhrady.';
+        }
+
         return 'Platební skupina nemá dostupný bankovní účet pro párování nebo u FIO účtu chybí API token.';
     }
 
     public function pair(?int $daysBack = null): array
     {
-        return PairButtonFlashMessage::fromPairingResults($this->bankService->pairAllGroups($this->groupIds, $daysBack));
+        return PairButtonFlashMessage::fromPairingResults(
+            $this->bankService->pairAllGroups($this->groupIds, $daysBack, $this->overviewDaysBack),
+        );
     }
 }

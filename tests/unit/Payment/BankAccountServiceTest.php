@@ -13,12 +13,12 @@ use App\Model\Invoice\Repository\InvoiceSequenceRepository;
 use App\Model\Payment\BankAccount\IBankAccountImporter;
 use App\Model\Payment\Repositories\IBankAccountRepository;
 use App\Model\Payment\Repositories\IGroupRepository;
+use Cake\Chronos\ChronosDate;
 use Codeception\Test\Unit;
 use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
 use Helpers;
 use Mockery as m;
-use Nette\Caching\Cache;
 use Skautis\Wsdl\WsdlException;
 
 final class BankAccountServiceTest extends Unit
@@ -162,13 +162,33 @@ final class BankAccountServiceTest extends Unit
         self::assertSame(['tx'], $service->getTransactions(5, 10));
     }
 
+    public function testGetStoredTransactionsDoesNotAskTheBank(): void
+    {
+        $account = $this->bankAccount(10, false);
+        $repository = m::mock(IBankAccountRepository::class);
+        $repository->shouldReceive('find')->once()->with(5)->andReturn($account);
+
+        $today = ChronosDate::today();
+        $transactions = m::mock(BankTransactionService::class);
+        $transactions->shouldNotReceive('getPersistentTransactionsForPeriod');
+        $transactions->shouldReceive('getStoredTransactionsForPeriod')
+            ->once()
+            ->withArgs(static fn (BankAccount $given, ChronosDate $since, ChronosDate $until): bool => $given->getId() === $account->getId()
+                && $since->equals($today->subDays(60))
+                && $until->equals($today))
+            ->andReturn([]);
+
+        $service = $this->createService(bankAccounts: $repository, transactions: $transactions);
+
+        self::assertSame([], $service->getStoredTransactions(5, 60));
+    }
+
     private function createService(
         ?IBankAccountRepository $bankAccounts = null,
         ?IGroupRepository $groups = null,
         ?IUnitResolver $unitResolver = null,
         ?BankTransactionService $transactions = null,
         ?IBankAccountImporter $importer = null,
-        ?Cache $cache = null,
         ?InvoiceSequenceRepository $invoiceSequences = null,
         ?BankTransactionImportBatchRepository $transactionImportBatches = null,
     ): BankAccountService {
@@ -181,7 +201,6 @@ final class BankAccountServiceTest extends Unit
             $unitResolver ?? $this->unitResolver(),
             $transactions ?? m::mock(BankTransactionService::class),
             $importer ?? m::mock(IBankAccountImporter::class),
-            $cache ?? m::mock(Cache::class),
             m::mock(Repositories\IPaymentRepository::class),
             m::mock(InvoiceRepository::class),
             $invoiceSequences ?? m::mock(InvoiceSequenceRepository::class),

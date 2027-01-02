@@ -175,8 +175,9 @@ final class PaymentRepository extends AggregateRepository implements IPaymentRep
 
     public function getMaxVariableSymbol(int $groupId): ?VariableSymbol
     {
-        $result = $this->getEntityManager()->createQueryBuilder()
-            ->select('MAX(p.variableSymbol) as vs')
+        // The column is a text, + 0 compares the symbols as numbers; otherwise 999 would be higher than 1000.
+        $highest = (int) $this->getEntityManager()->createQueryBuilder()
+            ->select('MAX(p.variableSymbol + 0) as vs')
             ->from(Payment::class, 'p')
             ->where('p.groupId = :groupId')
             ->andWhere('p.state != :state')
@@ -185,9 +186,35 @@ final class PaymentRepository extends AggregateRepository implements IPaymentRep
             ->getQuery()
             ->getSingleScalarResult();
 
-        return $result !== null
-            ? new VariableSymbol((string) $result)
+        return $highest > 0
+            ? new VariableSymbol((string) $highest)
             : null;
+    }
+
+    public function findUsedVariableSymbols(int $bankAccountId, VariableSymbol $from): array
+    {
+        $rows = $this->getEntityManager()->createQueryBuilder()
+            ->select('p.variableSymbol + 0 AS symbolNumber, p.state AS paymentState, g.id AS groupId')
+            ->from(Payment::class, 'p')
+            ->innerJoin(Group::class, 'g', 'WITH', 'g.id = p.groupId')
+            ->where('g.bankAccount.id = :bankAccountId')
+            ->andWhere('p.state != :state')
+            ->andWhere('p.variableSymbol + 0 >= :from')
+            ->orderBy('p.id')
+            ->setParameter('bankAccountId', $bankAccountId)
+            ->setParameter('state', State::CANCELED)
+            ->setParameter('from', $from->toInt())
+            ->getQuery()
+            ->getArrayResult();
+
+        return array_values(array_map(
+            static fn (array $row): array => [
+                'number' => (int) $row['symbolNumber'],
+                'isOpen' => $row['paymentState']->equalsValue(State::PREPARING),
+                'groupId' => (int) $row['groupId'],
+            ],
+            $rows,
+        ));
     }
 
     public function existsOpenPaymentWithVariableSymbolForBankAccount(

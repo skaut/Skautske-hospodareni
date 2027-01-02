@@ -29,7 +29,6 @@ use Assert\Assert;
 use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
 use InvalidArgumentException;
-use Nette\Caching\Cache;
 use Nette\Http\FileUpload;
 use Utility\Cnb\BankAccountValidator;
 use Utility\Cnb\BankInfoDTO;
@@ -51,7 +50,6 @@ class BankAccountService
         private IUnitResolver $unitResolver,
         private BankTransactionService $transactions,
         private IBankAccountImporter $importer,
-        private Cache $fioCache,
         private IPaymentRepository $payments,
         private InvoiceRepository $invoiceRepository,
         private InvoiceSequenceRepository $invoiceSequences,
@@ -79,7 +77,6 @@ class BankAccountService
         $account->update($name, $number, $token, $transactionSource);
 
         $this->bankAccounts->save($account);
-        $this->cleanFioCache($id);
     }
 
     /** @throws BankAccountNotFound */
@@ -92,7 +89,6 @@ class BankAccountService
             $this->detachBankAccountFromInvoiceSequences($account);
             $this->bankAccounts->remove($account);
         });
-        $this->cleanFioCache($id);
     }
 
     /** @throws BankAccountNotFound */
@@ -235,6 +231,21 @@ class BankAccountService
         return $this->transactions->getPersistentTransactionsForPeriod($account, $today->subDays($daysBack), $today);
     }
 
+    /**
+     * Transactions downloaded earlier, without asking the bank.
+     *
+     * @return list<BankTransaction>
+     */
+    public function getStoredTransactions(int $bankAccountId, int $daysBack): array
+    {
+        Assert::that($daysBack)->greaterThan(0);
+
+        $account = $this->bankAccounts->find($bankAccountId);
+        $today = \Cake\Chronos\ChronosDate::today();
+
+        return $this->transactions->getStoredTransactionsForPeriod($account, $today->subDays($daysBack), $today);
+    }
+
     /** @return list<BankTransactionImportBatch> */
     public function getImportBatches(int $bankAccountId, int $limit = 20): array
     {
@@ -303,14 +314,6 @@ class BankAccountService
         });
 
         return [$importableCount, $skautisCount, $existingCount];
-    }
-
-    /**
-     * Cleans cached transactions for account.
-     */
-    private function cleanFioCache(int $bankAccountId): void
-    {
-        $this->fioCache->clean([Cache::Tags => 'fio/'.$bankAccountId]);
     }
 
     private function detachBankAccountFromGroups(BankAccount $account, bool $subunitsOnly = false): void

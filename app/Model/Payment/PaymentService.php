@@ -33,6 +33,7 @@ use function array_filter;
 use function array_intersect;
 use function array_key_exists;
 use function array_map;
+use function array_values;
 use function count;
 use function in_array;
 use function is_array;
@@ -367,34 +368,59 @@ class PaymentService
         );
     }
 
-    /** @throws MissingVariableSymbol */
-    public function generateVs(int $gid): int
+    /**
+     * Gives consecutive variable symbols to the payments without one, to all of them or to none.
+     *
+     * @param VariableSymbol|null $first null continues from the highest symbol of the group
+     *
+     * @throws MissingVariableSymbol        the group has nothing to continue from
+     * @throws InvalidVariableSymbol        the series does not fit in the digits of a variable symbol
+     * @throws VariableSymbolSeriesOccupied some symbol of the series is taken on the same bank account
+     */
+    public function generateVs(int $gid, ?VariableSymbol $first = null): int
     {
         $group = $this->groups->find($gid);
-        $nextVariableSymbol = $this->getNextVS($gid);
+        $first ??= $this->getNextVS($gid) ?? throw new MissingVariableSymbol();
+        $payments = $this->findPaymentsWithoutVs($gid);
 
-        if ($nextVariableSymbol === null) {
-            throw new MissingVariableSymbol();
+        $collision = $this->findVsSeriesCollision($group->getBankAccountId(), $first, count($payments));
+
+        if ($collision !== null) {
+            throw new VariableSymbolSeriesOccupied($collision);
         }
 
-        $payments = $this->payments->findByGroup($gid);
-
-        $payments = array_filter(
-            $payments,
-            function (Payment $p) {
-                return $p->getVariableSymbol() === null && $p->getState()->equalsValue(State::PREPARING);
-            },
-        );
-
-        foreach ($payments as $payment) {
-            $this->variableSymbolCollisionChecker->assertUniqueForPayment($group, $payment->getId(), $nextVariableSymbol);
-            $payment->updateVariableSymbol($nextVariableSymbol);
-            $nextVariableSymbol = $nextVariableSymbol->increment();
+        foreach ($payments as $index => $payment) {
+            $payment->updateVariableSymbol($first->increment($index));
         }
 
         $this->payments->saveMany($payments);
 
         return count($payments);
+    }
+
+    public function countPaymentsWithoutVs(int $groupId): int
+    {
+        return count($this->findPaymentsWithoutVs($groupId));
+    }
+
+    /**
+     * Why the given number of variable symbols cannot be generated from the first one, null when it can.
+     *
+     * @throws InvalidVariableSymbol the series does not fit in the digits of a variable symbol
+     */
+    public function findVsSeriesCollision(?int $bankAccountId, VariableSymbol $first, int $count): ?VariableSymbolSeriesCollision
+    {
+        return $this->variableSymbolCollisionChecker->findSeriesCollision($bankAccountId, $first, $count);
+    }
+
+    /** @return list<Payment> */
+    private function findPaymentsWithoutVs(int $groupId): array
+    {
+        return array_values(array_filter(
+            $this->payments->findByGroup($groupId),
+            static fn (Payment $payment): bool => $payment->getVariableSymbol() === null
+                && $payment->getState()->equalsValue(State::PREPARING),
+        ));
     }
 
     /** @return int[] */

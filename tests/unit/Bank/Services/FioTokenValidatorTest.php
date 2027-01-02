@@ -14,9 +14,17 @@ use FioApi\Download\Downloader;
 use FioApi\Download\Entity\TransactionList;
 use FioApi\Exceptions\InternalErrorException;
 use FioApi\Exceptions\TooGreedyException;
+use GuzzleHttp\Client;
+use GuzzleHttp\Exception\ConnectException;
+use GuzzleHttp\Handler\MockHandler;
+use GuzzleHttp\HandlerStack;
+use GuzzleHttp\Psr7\Response;
 use InvalidArgumentException;
 use Mockery as m;
+use Psr\Http\Message\RequestInterface;
 use stdClass;
+
+use function sprintf;
 
 final class FioTokenValidatorTest extends Unit
 {
@@ -57,6 +65,53 @@ final class FioTokenValidatorTest extends Unit
         $this->expectExceptionMessage('Fio dovoluje dotaz se stejným tokenem nejvýše jednou za 30 sekund.');
 
         $validator->validate(new AccountNumber(null, '2500548792', '2010'), 'token');
+    }
+
+    /** @return array<string, array{callable(RequestInterface): (Response|Exception), non-empty-string}> */
+    public static function bankFailures(): array
+    {
+        $communication = 'Token se nepodařilo ověřit kvůli chybě komunikace s Fio bankou.';
+
+        return [
+            'not found' => [static fn (): Response => new Response(404), $communication],
+            'bad gateway' => [static fn (): Response => new Response(502), $communication],
+            'service unavailable' => [static fn (): Response => new Response(503), $communication],
+            'JSON without the statement' => [static fn (): Response => new Response(200, [], '{}'), $communication],
+            'no connection' => [
+                static fn (RequestInterface $request): Exception => new ConnectException(
+                    sprintf('cURL error 28: Operation timed out for %s', $request->getUri()),
+                    $request,
+                ),
+                $communication,
+            ],
+            'invalid token' => [static fn (): Response => new Response(500), 'Fio token není platný nebo ještě není aktivní.'],
+            'too many requests' => [static fn (): Response => new Response(409), 'Token se teď nepodařilo ověřit, protože Fio dovoluje'],
+        ];
+    }
+
+    /**
+     * Answers go through the real library, as on production.
+     *
+     * @param callable(RequestInterface): (Response|Exception) $answer
+     * @param non-empty-string                                 $expectedMessage
+     *
+     * @dataProvider bankFailures
+     */
+    public function testFailureOfTheBankIsReportedToTheUserWithoutTheToken(callable $answer, string $expectedMessage): void
+    {
+        $token = 'SecretFioToken123';
+        $downloader = new Downloader($token, new Client(['handler' => HandlerStack::create(new MockHandler([$answer]))]));
+        $factory = m::mock(IDownloaderFactory::class);
+        $factory->shouldReceive('create')->once()->with($token)->andReturn($downloader);
+
+        try {
+            (new FioTokenValidator($factory))->validate(new AccountNumber(null, '2500548792', '2010'), $token);
+            self::fail('The failure of the bank was not reported.');
+        } catch (InvalidArgumentException $exception) {
+            self::assertStringStartsWith($expectedMessage, $exception->getMessage());
+            self::assertStringNotContainsString($token, $exception->getMessage());
+            self::assertNull($exception->getPrevious());
+        }
     }
 
     private function factoryReturning(TransactionList $transactionList): IDownloaderFactory

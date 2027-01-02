@@ -87,6 +87,7 @@ final class GroupFormTest extends Unit
             $sourceGroupId,
             $paymentService,
             $queryBus,
+            new VariableSymbolMessages($paymentService, $queryBus),
         );
         $method = new ReflectionMethod($component, 'createComponentForm');
         /** @var \Component\Forms\BaseForm $form */
@@ -169,6 +170,7 @@ final class GroupFormTest extends Unit
             null,
             $paymentService,
             $queryBus,
+            new VariableSymbolMessages($paymentService, $queryBus),
         );
         $method = new ReflectionMethod($component, 'createComponentForm');
         /** @var \Component\Forms\BaseForm $form */

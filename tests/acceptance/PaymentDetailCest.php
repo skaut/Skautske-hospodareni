@@ -20,6 +20,12 @@ use function uniqid;
 // phpcs:disable Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
 class PaymentDetailCest extends PaymentAcceptanceCest
 {
+    private const FIRST_SYMBOL_INPUT = '.modal.show [data-test="generate-variable-symbols-first"]';
+    private const GENERATE_SYMBOLS_SUBMIT = '.modal.show .modal-footer [data-test="generate-variable-symbols-submit"]';
+    private const EXPIRED_FORM_MESSAGE = 'Vypršela platnost formuláře, zkuste to ještě jednou.';
+    private const UNNAMED_GROUP = 'jiná platební nebo fakturační skupina v rámci stejného bankovního účtu';
+    private const UNIT_WITHOUT_ACCESS = 1;
+
     /** @group payment */
     public function openPaymentGroupOnCanonicalUrl(): void
     {
@@ -911,6 +917,74 @@ JS);
         $I->seeNumRecords(1, 'bank_transaction_pairing', ['transaction_key' => $manualTransactionKey]);
     }
 
+    /**
+     * The CI environment has no access to the bank, so every request to FIO fails.
+     *
+     * @group payment
+     */
+    public function storedBankTransactionsStayUsableWhenFioIsUnavailable(): void
+    {
+        $I = $this->I;
+        $unavailable = 'Fio banka teď neposlala výpis z účtu. Zkuste to prosím za chvíli znovu.';
+        $stored = 'Zobrazujeme dříve stažené transakce, ty nejnovější mohou chybět.';
+        $overview = '[data-test="payment-group-bank-account-transactions"]';
+        $groupWarning = '[data-test="payment-group-bank-account-warning"]';
+        $bankAccountId = $this->haveBankAccount('Účet FIO bez spojení', 'fio', 'acceptance-token', '2000942148');
+        $groupId = $this->createSubtypePaymentGroup('event', $bankAccountId);
+        $paymentId = $I->haveInDatabase('pa_payment', [
+            'group_id' => $groupId,
+            'name' => 'Platba při výpadku banky',
+            'amount' => 150,
+            'due_date' => ChronosDate::today()->addWeekdays(1)->format('Y-m-d'),
+            'variable_symbol' => '220004',
+            'constant_symbol' => null,
+            'note' => '',
+            'state' => 'preparing',
+        ]);
+
+        $I->wantTo('work with stored bank transactions while FIO is unavailable');
+
+        // Nothing was downloaded yet, so there is only the reason.
+        $this->openPageAndWaitForElementWithSkautisRetry($I, '/nastaveni/bankovni-ucty/'.$bankAccountId, '[data-test="settings-bank-account-error"]');
+        $I->see($unavailable, '[data-test="settings-bank-account-error"]');
+        $I->dontSee($stored);
+
+        $transactionKey = 'acceptance-fio-stored-'.$groupId;
+        $transactionDate = ChronosDate::today()->format('Y-m-d').' 12:00:00';
+        $I->haveInDatabase('bank_transaction', [
+            'bank_account_id' => $bankAccountId,
+            'import_batch_id' => null,
+            'source' => 'fio',
+            'transaction_key' => $transactionKey,
+            'source_transaction_id' => 'source-'.$transactionKey,
+            'date' => $transactionDate,
+            'amount' => 150,
+            'counter_account' => '123456789/2010',
+            'counter_name' => 'Dříve stažený příjem',
+            'variable_symbol' => null,
+            'constant_symbol' => null,
+            'note' => 'Bankovní úhrada bez VS',
+            'imported_at' => $transactionDate,
+        ]);
+
+        $this->openPageAndWaitForElementWithSkautisRetry($I, '/nastaveni/bankovni-ucty/'.$bankAccountId, '[data-test="settings-bank-account-warning"]');
+        $I->see($unavailable.' '.$stored, '[data-test="settings-bank-account-warning"]');
+        $I->see('Dříve stažený příjem', '[data-test="settings-bank-account-transactions"]');
+        $I->seeNoHorizontalOverflowOnPhone('detail účtu při výpadku banky');
+
+        $this->openPageAndWaitForElementWithSkautisRetry($I, '/platby/skupiny/'.$groupId.'/platby', '[data-test="payment-group-bank-account-toggle"]');
+        $I->clickStable('[data-test="payment-group-bank-account-toggle"]');
+        $I->waitForElementVisible($overview.' .datagrid', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        $I->see($unavailable.' '.$stored, $groupWarning);
+        $I->see('Dříve stažený příjem', $overview);
+
+        $I->disablePopups();
+        $I->clickStable($overview.' .btn-outline-success');
+        $I->waitForText('Bankovní transakce byla ručně spárována s platbou.', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        $I->seeInDatabase('pa_payment', ['id' => $paymentId, 'state' => 'completed']);
+        $I->see($unavailable.' '.$stored, $groupWarning);
+    }
+
     /** @group payment */
     public function paymentGroupWithoutBankAccountDisablesBankAccountOverview(): void
     {
@@ -1304,6 +1378,197 @@ JS);
         }
 
         $I->seeNumberOfElements('//*[contains(text(), "Rozděleno z platby #'.$sourcePaymentId.'")]', 2);
+    }
+
+    /** @group payment */
+    public function generatingVariableSymbolsAsksForFreeSeriesWhenTheNextOneIsTaken(): void
+    {
+        $I = $this->I;
+        [$first, $groupId, $blockingGroupId] = $this->haveGroupBlockedByAnotherOne('Selenium Tábor s VS');
+
+        $I->wantTo('choose another series of variable symbols when the generated one is taken');
+
+        $this->openPaymentGroup($groupId);
+        $I->clickStable('[data-test="payment-group-generate-variable-symbols"]');
+        $I->waitForElementVisible('.modal.show [data-test="variable-symbol-collision"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        $I->see((string) ($first + 1), '[data-test="variable-symbol-collision"]');
+        $I->see('skupina „Selenium Tábor s VS“', '[data-test="variable-symbol-collision"]');
+        $I->seeInField(self::FIRST_SYMBOL_INPUT, (string) ($first + 3));
+
+        $I->amGoingTo('go back without any change');
+        $I->clickStable('.modal.show [data-test="generate-variable-symbols-back"]', waitForOverlays: false);
+        $I->waitForElementNotVisible('.modal-backdrop', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        $I->seeNumRecords(2, 'pa_payment', ['group_id' => $groupId, 'variable_symbol' => null]);
+
+        $I->amGoingTo('choose a series that runs into the taken symbols again, now of a group I may not open');
+        $I->updateInDatabase('pa_group_unit', ['unit_id' => self::UNIT_WITHOUT_ACCESS], ['group_id' => $blockingGroupId]);
+        $I->clickStable('[data-test="payment-group-generate-variable-symbols"]');
+        $I->waitForElementVisible(self::FIRST_SYMBOL_INPUT, AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        $I->see('používá: '.self::UNNAMED_GROUP, '[data-test="variable-symbol-collision"]');
+        $I->fillFieldStable(self::FIRST_SYMBOL_INPUT, (string) ($first + 2), AcceptanceTester::ELEMENT_LOAD_TIMEOUT, false);
+        $I->clickStable(self::GENERATE_SYMBOLS_SUBMIT, waitForOverlays: false);
+        $I->waitForText('První kolizní VS je '.($first + 2).' ('.self::UNNAMED_GROUP.')', AcceptanceTester::ELEMENT_LOAD_TIMEOUT, '.modal.show [data-test="generate-variable-symbols-error"]');
+        $I->dontSee('Selenium Tábor s VS', '.modal.show');
+        $I->seeNumRecords(2, 'pa_payment', ['group_id' => $groupId, 'variable_symbol' => null]);
+
+        $I->amGoingTo('send the form after its protection expired');
+        $this->expireForm('frm-generateVariableSymbolsDialog-form');
+        $I->clickStable(self::GENERATE_SYMBOLS_SUBMIT, waitForOverlays: false);
+        $I->waitForText(self::EXPIRED_FORM_MESSAGE, AcceptanceTester::ELEMENT_LOAD_TIMEOUT, '.modal.show [data-test="generate-variable-symbols-form-error"]');
+        $I->seeNumRecords(2, 'pa_payment', ['group_id' => $groupId, 'variable_symbol' => null]);
+
+        $I->amGoingTo('choose a free series');
+        $I->fillFieldStable(self::FIRST_SYMBOL_INPUT, (string) ($first + 3), AcceptanceTester::ELEMENT_LOAD_TIMEOUT, false);
+        $I->clickStable(self::GENERATE_SYMBOLS_SUBMIT, waitForOverlays: false);
+        $I->waitForText('Počet dogenerovaných VS: 2', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        $I->seeNumRecords(0, 'pa_payment', ['group_id' => $groupId, 'variable_symbol' => null]);
+        $I->seeInDatabase('pa_payment', ['group_id' => $groupId, 'variable_symbol' => (string) ($first + 3)]);
+        $I->seeInDatabase('pa_payment', ['group_id' => $groupId, 'variable_symbol' => (string) ($first + 4)]);
+    }
+
+    /** @group payment */
+    public function paymentEmailIsSentAfterTakenSeriesIsCorrected(): void
+    {
+        $I = $this->I;
+        $groupName = uniqid('Selenium email taken VS ', true);
+        $this->createGeneralPaymentGroup($groupName);
+        $groupId = (int) $I->grabFromDatabase('pa_group', 'id', ['name' => $groupName]);
+        [$first] = $this->haveGroupBlockedByAnotherOne('Selenium Tábor s VS', $groupId);
+        $paymentId = (int) $I->grabFromDatabase('pa_payment', 'id', ['group_id' => $groupId, 'name' => 'Bez VS 1']);
+        $I->haveInDatabase('pa_payment_email_recipients', ['payment_id' => $paymentId, 'email_address' => 'recipient@example.com']);
+
+        $I->wantTo('send the payment information once the taken series of variable symbols is corrected');
+
+        $this->openPaymentGroup($groupId);
+        $I->clickStable('[data-test="payment-email-action-'.$paymentId.'"]');
+        $I->waitForElementVisible('[data-test="payment-info-email-missing-variable-symbol-warning"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        $I->clickStable('[data-test="payment-info-email-generate-variable-symbols-and-send"]', waitForOverlays: false);
+        $I->waitForElementVisible('.modal.show [data-test="variable-symbol-collision"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        $I->dontSeeElement('[data-test="payment-info-email-missing-variable-symbol-warning"]');
+        $I->dontSeeInDatabase('pa_payment', ['id' => $paymentId, 'variable_symbol' => (string) ($first + 1)]);
+
+        $I->clickStable(self::GENERATE_SYMBOLS_SUBMIT, waitForOverlays: false);
+        $I->waitForText('Počet dogenerovaných VS: 2', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        $I->waitForText('1 e-mail byl zařazen k odeslání.', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        $I->seeInDatabase('pa_payment', ['id' => $paymentId, 'variable_symbol' => (string) ($first + 3)]);
+    }
+
+    /** @group payment */
+    public function newPaymentOffersFreeVariableSymbolWhenTheNextOneIsTaken(): void
+    {
+        $I = $this->I;
+        [$first, $groupId] = $this->haveGroupBlockedByAnotherOne('Selenium Tábor s VS');
+        $symbolInput = '#frm-paymentDialog-form-variableSymbol';
+        $paymentName = uniqid('Selenium nová platba ', true);
+
+        $I->wantTo('add a payment with a free variable symbol when the next one is taken');
+
+        $this->openPaymentGroup($groupId);
+        $this->page->openPaymentDialog();
+        $I->see((string) ($first + 1), '[data-test="variable-symbol-collision"]');
+        $I->see('skupina „Selenium Tábor s VS“', '[data-test="variable-symbol-collision"]');
+        $I->seeInField($symbolInput, (string) ($first + 3));
+
+        $I->fillFieldStable('#frm-paymentDialog-form-name', $paymentName, AcceptanceTester::ELEMENT_LOAD_TIMEOUT, false);
+        $this->page->selectNextWorkdayForDueDate();
+        $I->fillFieldStable($symbolInput, (string) ($first + 2), AcceptanceTester::ELEMENT_LOAD_TIMEOUT, false);
+        $I->clickStable('.modal.show .modal-footer input[name="send"][form="frm-paymentDialog-form"]', waitForOverlays: false);
+        $I->waitForText('VS '.($first + 2).' je na stejném bankovním účtu už obsazený', AcceptanceTester::ELEMENT_LOAD_TIMEOUT, '.modal.show');
+        $I->dontSeeInDatabase('pa_payment', ['name' => $paymentName]);
+
+        $I->fillFieldStable($symbolInput, (string) ($first + 3), AcceptanceTester::ELEMENT_LOAD_TIMEOUT, false);
+        $this->expireForm('frm-paymentDialog-form');
+        $I->clickStable('.modal.show .modal-footer input[name="send"][form="frm-paymentDialog-form"]', waitForOverlays: false);
+        $I->waitForText(self::EXPIRED_FORM_MESSAGE, AcceptanceTester::ELEMENT_LOAD_TIMEOUT, '.modal.show [data-test="payment-dialog-form-error"]');
+        $I->dontSeeInDatabase('pa_payment', ['name' => $paymentName]);
+
+        $this->page->submitPayment($paymentName);
+        $I->seeInDatabase('pa_payment', ['name' => $paymentName, 'variable_symbol' => (string) ($first + 3)]);
+    }
+
+    /** @group payment */
+    public function groupFormRefusesTakenVariableSymbols(): void
+    {
+        $I = $this->I;
+        [$first] = $this->haveGroupBlockedByAnotherOne('Selenium Tábor s VS');
+        $groupName = uniqid('Selenium taken next VS ', true);
+
+        $I->wantTo('not save a group whose variable symbols are taken on the chosen bank account');
+
+        $this->page->openGeneralPaymentGroupForm();
+        $this->page->fillGeneralPaymentGroupForm($groupName);
+        $I->fillFieldStable('input[name="nextVs"]', (string) ($first + 1));
+        $I->clickStable('[data-test="payment-group-form-page"] [data-test="payment-group-submit"]');
+        $I->waitForText('Nejbližší volný VS je '.($first + 3), AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        $I->dontSeeInDatabase('pa_group', ['name' => $groupName]);
+
+        $I->fillFieldStable('input[name="nextVs"]', (string) ($first + 3));
+        $this->page->submitPaymentGroupForm();
+        $I->seeInDatabase('pa_group', ['name' => $groupName, 'next_variable_symbol' => (string) ($first + 3)]);
+
+        $I->amGoingTo('connect the bank account to a group with a payment of a taken symbol');
+        $withoutAccountId = $this->createSubtypePaymentGroup('event');
+        $I->updateInDatabase('pa_group', ['bank_account_id' => null], ['id' => $withoutAccountId]);
+        $this->havePayment($withoutAccountId, 'Stejný VS', (string) ($first + 1));
+        $I->amOnPage('/platby/skupiny/'.$withoutAccountId.'/upravit');
+        $I->waitForElementVisible('[data-test="payment-group-form-page"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        $I->selectOption('select[name="bankAccount"]', 'Acceptance');
+        // The form asks to confirm the change of the bank account.
+        $I->executeJS('window.confirm = function () { return true; };');
+        $I->clickStable('[data-test="payment-group-form-page"] [data-test="payment-group-submit"]');
+        $I->waitForText('Vyberte jiný účet, nebo nejdříve upravte VS této platby.', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        $I->seeInDatabase('pa_group', ['id' => $withoutAccountId, 'bank_account_id' => null]);
+    }
+
+    /**
+     * A group with a payment and two payments without a symbol; the two symbols after its payment belong to
+     * another group on the same bank account.
+     *
+     * @return array{int, int, int} the symbol of the payment, the group and the group that blocks it
+     */
+    private function haveGroupBlockedByAnotherOne(string $blockingGroupName, ?int $groupId = null): array
+    {
+        $first = random_int(1000000, 8999999) * 10;
+        $groupId ??= $this->createSubtypePaymentGroup('event');
+        $blockingGroupId = $this->createSubtypePaymentGroup('event');
+        $this->I->updateInDatabase('pa_group', ['name' => $blockingGroupName], ['id' => $blockingGroupId]);
+
+        $this->havePayment($groupId, 'S VS', (string) $first);
+        $this->havePayment($groupId, 'Bez VS 1', null);
+        $this->havePayment($groupId, 'Bez VS 2', null);
+        $this->havePayment($blockingGroupId, 'Obsazený VS 1', (string) ($first + 1));
+        $this->havePayment($blockingGroupId, 'Obsazený VS 2', (string) ($first + 2));
+
+        return [$first, $groupId, $blockingGroupId];
+    }
+
+    /** Breaks the protection token, as when the session ends while the form is open. */
+    private function expireForm(string $formId): void
+    {
+        $this->I->executeJS('document.getElementById(arguments[0]).elements["_token_"].value = "expired";', [$formId]);
+    }
+
+    private function havePayment(int $groupId, string $name, ?string $variableSymbol): int
+    {
+        return $this->I->haveInDatabase('pa_payment', [
+            'group_id' => $groupId,
+            'name' => $name,
+            'amount' => 10000,
+            'due_date' => ChronosDate::today()->addWeekdays(1)->format('Y-m-d'),
+            'variable_symbol' => $variableSymbol,
+            'constant_symbol' => null,
+            'note' => '',
+            'state' => 'preparing',
+        ]);
+    }
+
+    private function openPaymentGroup(int $groupId): void
+    {
+        $this->openPageAndWaitForElementWithSkautisRetry(
+            $this->I,
+            sprintf('/platby/skupiny/%d/platby', $groupId),
+            '[data-test="payment-group-detail-page"]',
+        );
     }
 
     private function haveBankAccount(string $name, string $source, ?string $token, string $number): int

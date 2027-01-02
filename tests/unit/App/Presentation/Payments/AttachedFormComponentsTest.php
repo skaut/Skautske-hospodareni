@@ -10,6 +10,7 @@ use App\Components\Factories\Payment\IGroupFormFactory;
 use App\Components\Factories\Payment\IMassAddFormFactory;
 use App\Components\Payment\GroupForm;
 use App\Components\Payment\MassAddForm;
+use App\Components\Payment\VariableSymbolMessages;
 use App\Model\Common\Registration;
 use App\Model\Common\Services\CommandBus;
 use App\Model\Common\Services\QueryBus;
@@ -302,14 +303,16 @@ final class AttachedFormComponentsTest extends Unit
             },
         );
 
+        $payments = Mockery::mock(PaymentService::class);
         $formFactory = Mockery::mock(IGroupFormFactory::class);
         $formFactory->shouldReceive('create')->andReturn(new GroupForm(
             new UnitId(self::UNIT_ID),
             new SkautisEntity(5, Type::get(Type::REGISTRATION)),
             null,
             null,
-            Mockery::mock(PaymentService::class),
+            $payments,
             $queryBus,
+            new VariableSymbolMessages($payments, $queryBus),
         ));
 
         $unitService = Mockery::mock(UnitService::class);

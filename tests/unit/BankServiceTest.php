@@ -8,7 +8,10 @@ use App\Model\Bank\BankService;
 use App\Model\Bank\Entity\BankAccount;
 use App\Model\Bank\Entity\BankTransaction as PersistedBankTransaction;
 use App\Model\Bank\Enum\BankTransactionSource;
+use App\Model\Bank\Exception\BankStatementUnavailable;
+use App\Model\Bank\Exception\BankTimeLimit;
 use App\Model\Bank\Exception\BankTimeout;
+use App\Model\Bank\Exception\BankWrongTokenAccount;
 use App\Model\Bank\PairingCandidate;
 use App\Model\Bank\Services\BankAccountPairingRunner;
 use App\Model\Bank\Services\BankPairingCandidateProvider;
@@ -29,6 +32,7 @@ use App\Model\Utils\MoneyFactory;
 use Cake\Chronos\ChronosDate;
 use Codeception\Test\Unit;
 use DateTimeImmutable;
+use Exception;
 use Helpers;
 use Mockery as m;
 use Psr\Log\LoggerInterface;
@@ -308,7 +312,19 @@ final class BankServiceTest extends Unit
         $bankService->pairAllGroups([(int) $group1->getId(), (int) $group2->getId()]);
     }
 
-    public function testAutomaticPairingContinuesWhenOneBankAccountFails(): void
+    /** @return array<string, array{Exception}> */
+    public static function bankFailures(): array
+    {
+        return [
+            'bank without a statement' => [new BankStatementUnavailable('FIO did not send the statement')],
+            'bank error' => [new BankTimeout('There was an error when connecting to FIO')],
+            'time limit' => [new BankTimeLimit('FIO allows only one request per 30 seconds')],
+            'token of another account' => [new BankWrongTokenAccount('1/2010', '2/2010')],
+        ];
+    }
+
+    /** @dataProvider bankFailures */
+    public function testAutomaticPairingContinuesWhenOneBankAccountFails(Exception $failure): void
     {
         $failingGroup = $this->group(12, 159, null);
         $pairedGroup = $this->group(34, 357, null);
@@ -325,7 +341,7 @@ final class BankServiceTest extends Unit
         $bank->shouldReceive('getPersistentTransactionsForPeriod')
             ->once()
             ->withArgs(static fn (BankAccount $account): bool => $account->getId() === 159)
-            ->andThrow(new BankTimeout('There was an error when connecting to FIO'));
+            ->andThrow($failure);
         $bank->shouldReceive('getPersistentTransactionsForPeriod')
             ->once()
             ->withArgs(static fn (BankAccount $account): bool => $account->getId() === 357)
@@ -345,7 +361,7 @@ final class BankServiceTest extends Unit
         $logger = m::mock(LoggerInterface::class);
         $logger->shouldReceive('warning')
             ->once()
-            ->with('Automatic pairing of bank account #159 failed: There was an error when connecting to FIO', m::type('array'));
+            ->with('Automatic pairing of bank account #159 failed: '.$failure->getMessage(), m::type('array'));
         $logger->shouldReceive('info')->once()->with('Automatic pairing paired 1 payments on 2 bank accounts');
 
         $bankService = $this->createBankService(

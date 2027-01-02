@@ -19,10 +19,10 @@ final class VariableSymbol
     }
 
     /** @throws InvalidVariableSymbol */
-    public function increment(): self
+    public function increment(int $by = 1): self
     {
         return new VariableSymbol(
-            (string) ($this->toInt() + 1),
+            (string) ($this->toInt() + $by),
         );
     }
 

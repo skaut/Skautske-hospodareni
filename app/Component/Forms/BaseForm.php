@@ -19,7 +19,7 @@ class BaseForm extends Form
         parent::__construct(null, null);
 
         $this->setRenderer(new Bootstrap5FormRenderer());
-        $this->protection = parent::addProtection('Vypršela platnost formuláře, zkus to ještě jednou.');
+        $this->protection = parent::addProtection('Vypršela platnost formuláře, zkuste to ještě jednou.');
     }
 
     /** @deprecated CSRF protection is auto-enabled for all forms */

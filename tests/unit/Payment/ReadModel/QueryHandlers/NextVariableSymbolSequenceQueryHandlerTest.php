@@ -48,7 +48,13 @@ class NextVariableSymbolSequenceQueryHandlerTest extends TestCase
         $this->assertReturnsVariableSymbol(self::YEAR.'14102001', 1, '014-1');
     }
 
-    private function assertReturnsVariableSymbol(?string $expectedSymbol, int $groupsCount, string $unitRegistrationNumber): void
+    /** Two groups are left of three, so their number leads to the series the last one already has. */
+    public function testSeriesOfAnotherGroupIsSkippedAfterSomeGroupWasRemoved(): void
+    {
+        $this->assertReturnsVariableSymbol(self::YEAR.'11104001', 2, '111', self::YEAR.'11103001');
+    }
+
+    private function assertReturnsVariableSymbol(?string $expectedSymbol, int $groupsCount, string $unitRegistrationNumber, ?string $usedSymbol = null): void
     {
         $unitDTO = m::mock(Unit::class, ['getShortRegistrationNumber' => $unitRegistrationNumber]);
 
@@ -64,7 +70,7 @@ class NextVariableSymbolSequenceQueryHandlerTest extends TestCase
         $now = (new DateTimeImmutable())->setDate((int) self::YEAR, 1, 1);
 
         $groups = array_merge(
-            array_fill(0, $groupsCount, $this->mockGroup($now)),
+            array_fill(0, $groupsCount, $this->mockGroup($now, $usedSymbol)),
             // add some groups from different year to test that these are filtered out
             array_fill(0, 10, $this->mockGroup($now->modify('- 1 year'))),
         );
@@ -80,8 +86,16 @@ class NextVariableSymbolSequenceQueryHandlerTest extends TestCase
         $this->assertEquals($expectedSymbol !== null ? new VariableSymbol($expectedSymbol) : null, $actualSymbol);
     }
 
-    private function mockGroup(DateTimeImmutable $time): Group
+    private function mockGroup(DateTimeImmutable $time, ?string $nextVariableSymbol = null): Group
     {
-        return m::mock(Group::class, ['getCreatedAt' => $time]);
+        return m::mock(Group::class, [
+            'getCreatedAt' => $time,
+            'getPaymentDefaults' => new Group\PaymentDefaults(
+                null,
+                null,
+                null,
+                $nextVariableSymbol === null ? null : new VariableSymbol($nextVariableSymbol),
+            ),
+        ]);
     }
 }

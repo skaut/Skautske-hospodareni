@@ -163,6 +163,19 @@ class PaymentRepositoryTest extends IntegrationTest
         $this->assertEquals(new VariableSymbol('1000'), $this->repository->getMaxVariableSymbol(1));
     }
 
+    /** The symbols are stored as texts, where 999 comes after 1000. */
+    public function testGetMaxVariableSymbolComparesNumbers(): void
+    {
+        $this->addGroupWithId(1);
+        $this->addPayments([
+            array_merge(self::PAYMENT_ROW, ['variable_symbol' => '999']),
+            array_merge(self::PAYMENT_ROW, ['variable_symbol' => '1000']),
+            array_merge(self::PAYMENT_ROW, ['variable_symbol' => '5000', 'state' => Payment\State::CANCELED]),
+        ]);
+
+        $this->assertEquals(new VariableSymbol('1000'), $this->repository->getMaxVariableSymbol(1));
+    }
+
     public function testExistsPaymentWithVariableSymbolInGroup(): void
     {
         $this->addGroupWithId(1);

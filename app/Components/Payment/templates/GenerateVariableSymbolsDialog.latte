@@ -1,0 +1,32 @@
+{layout $layout}
+
+{block dialog-title}Dogenerovat VS{/block}
+
+{block dialog-body}
+    <form n:name="form" class="inline-errors" data-test="generate-variable-symbols-form">
+        {var $input = $form['variableSymbol']}
+        {var $collision = $input->getOption('collision')}
+
+        <div n:foreach="$form->getOwnErrors() as $error" class="alert alert-danger" role="alert" data-test="generate-variable-symbols-form-error">{$error}</div>
+        {if $collision !== null}
+            {include 'VariableSymbolCollision.latte', collision => $collision, variableSymbolMessages => $variableSymbolMessages}
+            <p>
+                Platby bez VS: <strong>{$collision->count}</strong>. Upravte VS tak, aby celá řada ležela mimo už obsazené VS,
+                nebo skupině <a href="{plink :Payments:Group:edit $groupId}">změňte bankovní účet</a>.
+            </p>
+        {/if}
+
+        <label n:name="variableSymbol"/>
+        <input n:name="variableSymbol" n:class="$input->hasErrors() ? 'is-invalid', form-control" aria-describedby="generate-variable-symbols-help" data-test="generate-variable-symbols-first">
+        <div class="invalid-feedback d-block" n:foreach="$input->getErrors() as $error" data-test="generate-variable-symbols-error">{$error}</div>
+        <div class="form-text" id="generate-variable-symbols-help">
+            {if $collision?->suggestedFirst !== null}Navržený VS začíná nejbližší volnou řadu za obsazenými VS. Můžete ho přepsat.{/if}
+            Další platby dostanou následující čísla v řadě.
+        </div>
+        <input n:name="send" class="btn btn-primary ajax" data-test="generate-variable-symbols-submit">
+    </form>
+{/block}
+
+{block dialog-footer}
+    <a n:href="close!" class="btn btn-light ajax" data-bs-dismiss="modal" data-test="generate-variable-symbols-back">Zpět</a>
+{/block}

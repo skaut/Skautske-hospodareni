@@ -13,6 +13,9 @@ use App\Model\Bank\Entity\BankTransaction;
 use App\Model\Bank\Entity\BankTransactionPairing;
 use App\Model\Bank\Enum\BankTransactionPairingMode;
 use App\Model\Bank\Enum\BankTransactionSource;
+use App\Model\Bank\Exception\BankStatementUnavailable;
+use App\Model\Bank\Exception\BankTimeLimit;
+use App\Model\Bank\Exception\BankTimeout;
 use App\Model\Bank\Manager\BankTransactionPairingManager;
 use App\Model\Bank\PairingCandidate;
 use App\Model\Bank\Repository\BankTransactionPairingRepository;
@@ -41,6 +44,7 @@ use App\Model\Utils\MoneyFactory;
 use Brick\Math\BigDecimal;
 use Cake\Chronos\ChronosDate;
 use DateTimeImmutable;
+use Exception;
 use Helpers;
 use Hskauting\Tests\NullEventBus;
 use IntegrationTest;
@@ -323,6 +327,87 @@ final class BankAccountManualPairingServiceTest extends IntegrationTest
         self::assertSame(
             'Nespárovaná platba odpovídá více platebním skupinám se stejným VS a částkou.',
             $detail->transactionRows[0]->conflictReason,
+        );
+    }
+
+    /** @return array<string, array{Exception, string, bool}> */
+    public static function bankFailures(): array
+    {
+        return [
+            'bank without a statement' => [
+                new BankStatementUnavailable(),
+                'Fio banka teď neposlala výpis z účtu. Zkuste to prosím za chvíli znovu.',
+                true,
+            ],
+            'bank error' => [
+                new BankTimeout(),
+                'Nepodařilo se připojit k bankovnímu serveru. Zkontrolujte svůj API token pro přístup k účtu.',
+                true,
+            ],
+            'time limit' => [
+                new BankTimeLimit(),
+                'Mezi dotazy na bankovnictví musí být prodleva 1 minuta!',
+                false,
+            ],
+        ];
+    }
+
+    /** @dataProvider bankFailures */
+    public function testStoredTransactionsAreShownWhenTheBankFails(Exception $failure, string $message): void
+    {
+        $bankAccount = $this->createBankAccount();
+        $group = $this->createGroup(11, $bankAccount, 'Oddil');
+        $payment = $this->createPayment($group, 150.00, '150001');
+        $transaction = $this->createTransaction($bankAccount, 150.00, null);
+        $factory = $this->createDetailFactoryWithFailingBank($bankAccount, $failure, [$transaction]);
+
+        $accountDetail = $factory->create($bankAccount->getId(), [(int) $group->getId() => $group->getName()], [11], includeInvoices: false);
+        $groupDetail = $factory->createForPaymentGroup($bankAccount->getId(), (int) $group->getId(), $group->getName());
+
+        foreach ([$accountDetail, $groupDetail] as $detail) {
+            self::assertNotNull($detail->transactionRows);
+            self::assertCount(1, $detail->transactionRows);
+            // The work goes on: a stored transaction can still be paired.
+            self::assertSame('payment:'.$payment->getId(), $detail->transactionRows[0]->manualCandidates[0]->targetKey);
+            self::assertSame($message.' Zobrazujeme dříve stažené transakce, ty nejnovější mohou chybět.', $detail->warningMessage);
+            self::assertNull($detail->errorMessage);
+        }
+    }
+
+    /** @dataProvider bankFailures */
+    public function testOnlyTheReasonIsShownWhenTheBankFailsAndNothingIsStored(Exception $failure, string $message, bool $isError): void
+    {
+        $bankAccount = $this->createBankAccount();
+        $group = $this->createGroup(11, $bankAccount, 'Oddil');
+        $factory = $this->createDetailFactoryWithFailingBank($bankAccount, $failure, []);
+
+        $accountDetail = $factory->create($bankAccount->getId(), [(int) $group->getId() => $group->getName()], [11], includeInvoices: false);
+        $groupDetail = $factory->createForPaymentGroup($bankAccount->getId(), (int) $group->getId(), $group->getName());
+
+        foreach ([$accountDetail, $groupDetail] as $detail) {
+            self::assertNull($detail->transactionRows);
+            self::assertSame($isError ? $message : null, $detail->errorMessage);
+            self::assertSame($isError ? null : $message, $detail->warningMessage);
+        }
+    }
+
+    /** @param list<BankTransaction> $storedTransactions */
+    private function createDetailFactoryWithFailingBank(BankAccount $bankAccount, Exception $failure, array $storedTransactions): BankAccountDetailViewFactory
+    {
+        $accounts = m::mock(BankAccountService::class);
+        $accounts->shouldReceive('getPersistentTransactions')->twice()->with($bankAccount->getId(), 60)->andThrow($failure);
+        $accounts->shouldReceive('getStoredTransactions')->twice()->with($bankAccount->getId(), 60)->andReturn($storedTransactions);
+        $accounts->allows('getImportBatches')->andReturn([]);
+
+        return new BankAccountDetailViewFactory(
+            $accounts,
+            m::mock(BankPairingCandidateProvider::class, ['getDomainCandidatesForBankAccount' => []]),
+            m::mock(BankTransactionPairingRepository::class, ['findActiveByTransactionKeys' => []]),
+            new PaymentRepository($this->entityManager, new NullEventBus()),
+            new InvoiceRepository($this->entityManager),
+            new GroupRepository($this->entityManager, new NullEventBus()),
+            new LinkGenerator(new SimpleRouter(), new UrlScript('https://example.test/')),
+            new GridFactory(),
         );
     }
 

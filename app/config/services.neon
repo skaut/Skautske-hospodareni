@@ -139,8 +139,9 @@ services:
     - App\Model\Payment\Mailing\PaymentEmailQueue
     - App\Model\Payment\Mailing\PaymentEmailTaskHandler
     - App\Model\Payment\Mailing\AutomaticPaymentReminders
-    - App\Model\Payment\BankAccountService(fioCache: @fio.cache)
+    - App\Model\Payment\BankAccountService
     - App\Components\Payment\PairButtonBankAccountSupport
+    - App\Components\Payment\VariableSymbolMessages
     - App\Components\Payment\BankAccountDetail\BankAccountDetailViewFactory
     - App\Components\Payment\BankAccountDetail\BankAccountManualPairingService
 
@@ -166,7 +167,7 @@ services:
         factory: GuzzleHttp\Client
         arguments:
             -
-                timeout: 300
+                timeout: 26
                 version: 1.1
                 curl:
                     # CURLOPT_SSLVERSION => CURL_SSLVERSION_TLSv1_2 | CURL_SSLVERSION_MAX_TLSv1_2

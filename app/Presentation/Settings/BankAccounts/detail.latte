@@ -58,12 +58,11 @@
         </div>
         <div n:snippet="transactions">
             <div class="alert alert-info" n:if="$focusTargetLabel !== null">{$focusTargetLabel}</div>
-            {if $transactionRows === NULL}
-                <div class="alert alert-danger" n:ifset="$errorMessage">{$errorMessage}</div>
-                <div class="alert alert-warning" n:ifset="$warningMessage">{$warningMessage}</div>
-            {elseif count($transactionRows) > 0}
+            <div class="alert alert-danger" role="alert" n:if="$errorMessage !== null" data-test="settings-bank-account-error">{$errorMessage}</div>
+            <div class="alert alert-warning" role="alert" n:if="$warningMessage !== null" data-test="settings-bank-account-warning">{$warningMessage}</div>
+            {if $transactionRows !== null && count($transactionRows) > 0}
                 {control transactionsGrid}
-            {else}
+            {elseif $transactionRows !== null}
                 <p class="alert alert-info text-center">Nebyly nalezeny žádné transakce</p>
             {/if}
         </div>

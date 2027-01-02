@@ -56,6 +56,8 @@ class BankService
      * Completes payments from info on bank account(s).
      *
      * @param int[] $groupIds
+     * @param int   $overviewDaysBack days of the bank overview shown on the same page, 0 without it; they are downloaded
+     *                                together with the paired period, as FIO would refuse another request
      *
      * @return PairingResult[] Description of paired payments
      *
@@ -64,7 +66,7 @@ class BankService
      * @throws BankWrongTokenAccount
      * @throws InvalidOAuth
      */
-    public function pairAllGroups(array $groupIds, ?int $daysBack = null): array
+    public function pairAllGroups(array $groupIds, ?int $daysBack = null, int $overviewDaysBack = 0): array
     {
         Assert::thatAll($groupIds)->integer();
         Assert::that($daysBack)->nullOr()->min(1);
@@ -83,7 +85,12 @@ class BankService
             fn (array $groups): ChronosDate => $daysBack === null
                 ? $this->resolvePairingIntervalStart($groups)
                 : ChronosDate::today()->subDays($daysBack),
-            fn (BankAccount $bankAccount, ChronosDate $pairSince, ChronosDate $now): array => $this->transactions->getPersistentTransactionsForPeriod($bankAccount, $pairSince, $now),
+            fn (BankAccount $bankAccount, ChronosDate $pairSince, ChronosDate $now): array => $this->transactions->getPersistentTransactionsForPeriod(
+                $bankAccount,
+                $pairSince,
+                $now,
+                $now->subDays($overviewDaysBack),
+            ),
             static fn (BankAccount $bankAccount): bool => ! (
                 $bankAccount->getTransactionSource() === BankTransactionSource::FIO
                 && $bankAccount->getToken() === null

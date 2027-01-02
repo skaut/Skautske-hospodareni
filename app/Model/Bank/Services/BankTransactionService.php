@@ -53,13 +53,24 @@ class BankTransactionService
         );
     }
 
-    /** @return list<BankTransaction> */
-    public function getPersistentTransactionsForPeriod(BankAccount $bankAccount, ChronosDate $since, ChronosDate $until): array
-    {
+    /**
+     * @param ChronosDate|null $downloadSince an earlier day the same page needs the transactions from: FIO allows one
+     *                                        request in 30 seconds, so the longer period is downloaded at once
+     *
+     * @return list<BankTransaction> only of the asked period
+     */
+    public function getPersistentTransactionsForPeriod(
+        BankAccount $bankAccount,
+        ChronosDate $since,
+        ChronosDate $until,
+        ?ChronosDate $downloadSince = null,
+    ): array {
         if ($bankAccount->getTransactionSource() === BankTransactionSource::FIO) {
+            $downloadSince = $downloadSince !== null && $downloadSince->lessThan($since) ? $downloadSince : $since;
+
             $this->importManager->importFioTransactions(
                 $bankAccount,
-                array_values($this->fio->getTransactions($since, $until, $bankAccount)),
+                array_values($this->fio->getTransactions($downloadSince, $until, $bankAccount)),
                 new DateTimeImmutable(),
             );
         }

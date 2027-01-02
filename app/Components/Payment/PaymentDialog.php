@@ -19,6 +19,8 @@ use App\Model\Utils\MoneyFactory;
 use Assert\Assertion;
 use Cake\Chronos\ChronosDate;
 use Component\Forms\BaseForm;
+use Component\Forms\VariableSymbolControl;
+use LogicException;
 use Nette\Application\Attributes\Persistent;
 use Nette\Application\UI\Form;
 use Nette\Utils\ArrayHash;
@@ -36,8 +38,13 @@ final class PaymentDialog extends Dialog
     #[Persistent]
     public int $paymentId = -1;
 
-    public function __construct(private int $groupId, private CommandBus $commandBus, private QueryBus $queryBus, private PaymentService $paymentService)
-    {
+    public function __construct(
+        private int $groupId,
+        private CommandBus $commandBus,
+        private QueryBus $queryBus,
+        private PaymentService $paymentService,
+        private VariableSymbolMessages $variableSymbolMessages,
+    ) {
     }
 
     public function handleOpen(int $paymentId = -1): void
@@ -56,6 +63,8 @@ final class PaymentDialog extends Dialog
             'customClasses' => 'modal-dialog-scrollable',
             'payment' => $this->payment(),
             'editing' => $this->isEditing(),
+            'groupId' => $this->groupId,
+            'variableSymbolMessages' => $this->variableSymbolMessages,
         ]);
     }
 
@@ -91,17 +100,22 @@ final class PaymentDialog extends Dialog
             $group = $this->paymentService->getGroup($this->groupId);
             Assertion::notNull($group);
 
+            $collision = null;
+
             try {
                 $nextVS = $this->paymentService->getNextVS($this->groupId);
+                $collision = $nextVS === null ? null : $this->paymentService->findVsSeriesCollision($group->getBankAccountId(), $nextVS, 1);
             } catch (InvalidVariableSymbol $exception) {
                 $this->flashMessage('Nelze vygenerovat následující VS: \''.$exception->getInvalidValue().'\'', 'danger');
-                $nextVS = '';
+                $nextVS = null;
             }
+
+            $this->variableSymbolControl($form)->setOption('collision', $collision);
 
             $form->setDefaults([
                 'amount' => $group->getDefaultAmount() === null ? null : MoneyFactory::toDecimal($group->getDefaultAmount()),
                 'dueDate' => $group->getDueDate(),
-                'variableSymbol' => $nextVS !== null ? (string) $nextVS : '',
+                'variableSymbol' => (string) ($collision === null ? $nextVS : $collision->suggestedFirst),
                 'constantSymbol' => $group->getConstantSymbol(),
             ]);
         }
@@ -128,13 +142,30 @@ final class PaymentDialog extends Dialog
                 $this->createPayment($v);
             }
         } catch (VariableSymbolCollision $exception) {
-            $this->flashMessage($exception->getMessage(), 'danger');
+            $collision = $v->variableSymbol === null ? null : $this->paymentService->findVsSeriesCollision(
+                $this->paymentService->getGroup($this->groupId)?->getBankAccountId(),
+                $v->variableSymbol,
+                1,
+            );
+            $this->variableSymbolControl($form)->addError(
+                $collision === null ? $exception->getMessage() : $this->variableSymbolMessages->occupied($collision),
+            );
 
             return;
         }
 
         $this->onSuccess();
         $this->hide();
+    }
+
+    private function variableSymbolControl(Form $form): VariableSymbolControl
+    {
+        $control = $form['variableSymbol'];
+        if (! $control instanceof VariableSymbolControl) {
+            throw new LogicException('Assertion failed.');
+        }
+
+        return $control;
     }
 
     private function updatePayment(ArrayHash $values): void
