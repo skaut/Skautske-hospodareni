@@ -53,6 +53,10 @@ final class GroupPairButtonScope implements PairButtonScope
 
     public function getDisabledReason(): string
     {
+        if ($this->groupIds === []) {
+            return 'Nemáte žádnou platební skupinu, u které můžete párovat úhrady.';
+        }
+
         return 'Platební skupina nemá dostupný bankovní účet pro párování nebo u FIO účtu chybí API token.';
     }
 

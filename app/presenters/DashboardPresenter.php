@@ -15,11 +15,13 @@ use App\Model\Event\ReadModel\Queries\EventStatsQuery;
 use App\Model\Google\OAuthId;
 use App\Model\Google\ReadModel\Queries\BrokenSenderAccountsQuery;
 use App\Model\Payment\ReadModel\Queries\GetGroupList;
+use App\Model\User\UserService;
 use DateTimeImmutable;
 use Nette\Utils\DateTime;
 use Skautis\Wsdl\AuthenticationException;
 
 use function array_filter;
+use function array_intersect;
 use function array_keys;
 use function array_map;
 use function array_slice;
@@ -56,12 +58,15 @@ class DashboardPresenter extends BasePresenter
             $this->template->groupCount = count($groups);
             $this->template->eventsCount = $this->queryBus->handle(new EventStatsQuery((int) (new DateTime())->format('Y')));
 
-            $groupIds = [];
-            foreach ($groups as $group) {
-                $groupIds[] = $group->getId();
-            }
-
-            $this['pairButton']->setGroups($groupIds);
+            // Pairing completes payments, so it takes only the groups the user may edit, not all the readable ones.
+            $editableUnitIds = array_keys($this->unitService->getUnits($this->getUser(), UserService::ACCESS_EDIT));
+            $this['pairButton']->setGroups(array_values(array_map(
+                static fn (Group $group): int => $group->getId(),
+                array_filter(
+                    $groups,
+                    static fn (Group $group): bool => array_intersect($group->getUnitIds(), $editableUnitIds) !== [],
+                ),
+            )));
 
             // Only users of the groups that send from a refused account learn about it; it does not take a place of the announcements.
             $this->template->brokenSenders = $this->queryBus->handle(new BrokenSenderAccountsQuery(array_values(array_filter(
