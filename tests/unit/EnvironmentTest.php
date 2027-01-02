@@ -73,6 +73,7 @@ final class EnvironmentTest extends Unit
         self::assertSame('http://moje-hospodareni.cz/google/token', $configuration['google']['redirectUri']);
         self::assertNull($configuration['github']['token']);
         self::assertSame([], $configuration['github']['labels']);
+        self::assertSame(['url' => null, 'token' => null, 'projectId' => null, 'labelIds' => []], $configuration['vikunja']);
         self::assertSame('12345', $configuration['skautis']['applicationId']);
         self::assertTrue($configuration['skautis']['testMode']);
         self::assertNull($configuration['sentry']['dsn']);

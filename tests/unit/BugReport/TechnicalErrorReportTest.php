@@ -88,6 +88,46 @@ final class TechnicalErrorReportTest extends Unit
         self::assertSame('API error', $reply->getGitHubCommentError());
     }
 
+    public function testVikunjaTaskStateDoesNotChangeGitHubState(): void
+    {
+        $report = $this->createReport();
+        $createdAt = new DateTimeImmutable('2027-01-02 12:00:00');
+
+        self::assertFalse($report->hasVikunjaTask());
+
+        $report->markVikunjaSyncFailed('API error');
+
+        self::assertSame('API error', $report->getVikunjaSyncError());
+        self::assertFalse($report->hasVikunjaTask());
+
+        $report->markVikunjaTaskCreated(123, '#45', 'https://ukoly.example.test/tasks/123', $createdAt);
+
+        self::assertTrue($report->hasVikunjaTask());
+        self::assertSame(123, $report->getVikunjaTaskId());
+        self::assertSame('#45', $report->getVikunjaTaskIdentifier());
+        self::assertSame('https://ukoly.example.test/tasks/123', $report->getVikunjaTaskUrl());
+        self::assertSame($createdAt, $report->getVikunjaTaskCreatedAt());
+        self::assertNull($report->getVikunjaSyncError());
+        self::assertFalse($report->hasGitHubIssue());
+        self::assertNull($report->getGitHubSyncError());
+    }
+
+    public function testReplyCanStoreVikunjaCommentState(): void
+    {
+        $reply = $this->createReport()->markReplySent('Prosíme o doplnění.');
+        $reply->markVikunjaCommentCreated('https://ukoly.example.test/tasks/123#comment-678');
+
+        self::assertSame('https://ukoly.example.test/tasks/123#comment-678', $reply->getVikunjaCommentUrl());
+        self::assertNull($reply->getVikunjaCommentError());
+        self::assertNull($reply->getGitHubCommentUrl());
+
+        $reply->markVikunjaCommentFailed('API error');
+
+        self::assertNull($reply->getVikunjaCommentUrl());
+        self::assertSame('API error', $reply->getVikunjaCommentError());
+        self::assertNull($reply->getGitHubCommentError());
+    }
+
     private function createReport(): TechnicalErrorReport
     {
         return new TechnicalErrorReport(

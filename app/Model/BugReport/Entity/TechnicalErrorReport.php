@@ -117,6 +117,21 @@ class TechnicalErrorReport extends AbstractIdEntity
     #[Column(name: 'github_sync_error', type: Types::TEXT, nullable: true)]
     private ?string $githubSyncError = null;
 
+    #[Column(name: 'vikunja_task_id', type: Types::INTEGER, nullable: true, options: ['unsigned' => true])]
+    private ?int $vikunjaTaskId = null;
+
+    #[Column(name: 'vikunja_task_identifier', type: Types::STRING, length: 255, nullable: true)]
+    private ?string $vikunjaTaskIdentifier = null;
+
+    #[Column(name: 'vikunja_task_url', type: Types::STRING, length: 2048, nullable: true)]
+    private ?string $vikunjaTaskUrl = null;
+
+    #[Column(name: 'vikunja_task_created_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?DateTimeImmutable $vikunjaTaskCreatedAt = null;
+
+    #[Column(name: 'vikunja_sync_error', type: Types::TEXT, nullable: true)]
+    private ?string $vikunjaSyncError = null;
+
     /** @var Collection&iterable<TechnicalErrorReportReply> */
     #[OneToMany(mappedBy: 'report', targetEntity: TechnicalErrorReportReply::class, cascade: ['persist', 'remove'], orphanRemoval: true)]
     #[OrderBy(['sentAt' => 'DESC', 'id' => 'DESC'])]
@@ -213,6 +228,24 @@ class TechnicalErrorReport extends AbstractIdEntity
     public function markGitHubSyncFailed(string $error): void
     {
         $this->githubSyncError = $error;
+    }
+
+    public function markVikunjaTaskCreated(
+        int $taskId,
+        string $taskIdentifier,
+        string $taskUrl,
+        ?DateTimeImmutable $createdAt = null,
+    ): void {
+        $this->vikunjaTaskId = $taskId;
+        $this->vikunjaTaskIdentifier = $taskIdentifier;
+        $this->vikunjaTaskUrl = $taskUrl;
+        $this->vikunjaTaskCreatedAt = $createdAt ?? new DateTimeImmutable();
+        $this->vikunjaSyncError = null;
+    }
+
+    public function markVikunjaSyncFailed(string $error): void
+    {
+        $this->vikunjaSyncError = $error;
     }
 
     public function resolveAsFixed(?string $message = null, ?DateTimeImmutable $resolvedAt = null): void
@@ -421,5 +454,35 @@ class TechnicalErrorReport extends AbstractIdEntity
     public function getGitHubSyncError(): ?string
     {
         return $this->githubSyncError;
+    }
+
+    public function hasVikunjaTask(): bool
+    {
+        return $this->vikunjaTaskId !== null && $this->vikunjaTaskUrl !== null;
+    }
+
+    public function getVikunjaTaskId(): ?int
+    {
+        return $this->vikunjaTaskId;
+    }
+
+    public function getVikunjaTaskIdentifier(): ?string
+    {
+        return $this->vikunjaTaskIdentifier;
+    }
+
+    public function getVikunjaTaskUrl(): ?string
+    {
+        return $this->vikunjaTaskUrl;
+    }
+
+    public function getVikunjaTaskCreatedAt(): ?DateTimeImmutable
+    {
+        return $this->vikunjaTaskCreatedAt;
+    }
+
+    public function getVikunjaSyncError(): ?string
+    {
+        return $this->vikunjaSyncError;
     }
 }

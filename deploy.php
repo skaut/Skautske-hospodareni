@@ -128,7 +128,7 @@ task('build:runtime_files', function () {
         'SKAUTIS_TEST_MODE' => optionalEnv('SKAUTIS_TEST_MODE') ?? ($appEnv === 'prod' ? 'false' : 'true'),
     ];
 
-    foreach (['SENTRY_DSN'] as $name) {
+    foreach (['SENTRY_DSN', 'VIKUNJA_TOKEN'] as $name) {
         $value = optionalEnv($name);
         if ($value !== null) {
             $values[$name] = $value;

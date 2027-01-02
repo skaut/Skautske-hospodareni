@@ -35,6 +35,12 @@ class TechnicalErrorReportReply extends AbstractIdEntity
     #[Column(name: 'github_comment_error', type: Types::TEXT, nullable: true)]
     private ?string $githubCommentError = null;
 
+    #[Column(name: 'vikunja_comment_url', type: Types::STRING, length: 2048, nullable: true)]
+    private ?string $vikunjaCommentUrl = null;
+
+    #[Column(name: 'vikunja_comment_error', type: Types::TEXT, nullable: true)]
+    private ?string $vikunjaCommentError = null;
+
     public function __construct(TechnicalErrorReport $report, string $message, ?DateTimeImmutable $sentAt = null)
     {
         $this->report = $report;
@@ -77,5 +83,27 @@ class TechnicalErrorReportReply extends AbstractIdEntity
     public function getGitHubCommentError(): ?string
     {
         return $this->githubCommentError;
+    }
+
+    public function markVikunjaCommentCreated(string $commentUrl): void
+    {
+        $this->vikunjaCommentUrl = $commentUrl;
+        $this->vikunjaCommentError = null;
+    }
+
+    public function markVikunjaCommentFailed(string $error): void
+    {
+        $this->vikunjaCommentUrl = null;
+        $this->vikunjaCommentError = $error;
+    }
+
+    public function getVikunjaCommentUrl(): ?string
+    {
+        return $this->vikunjaCommentUrl;
+    }
+
+    public function getVikunjaCommentError(): ?string
+    {
+        return $this->vikunjaCommentError;
     }
 }
