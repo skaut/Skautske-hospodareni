@@ -279,7 +279,14 @@ class PaymentService
                 },
             );
 
+            // One person may be registered in more units of the unit tree, e.g. as a regular member in one
+            // and as a guest for free in another. The registration to be paid must not get lost.
             foreach ($persons as $p) {
+                $registered = $result[$p->ID_Person] ?? null;
+                if ($registered !== null && (float) $registered['AmountTotal'] >= (float) $p->AmountTotal) {
+                    continue;
+                }
+
                 $result[$p->ID_Person] = (array) $p;
             }
         }
