@@ -6,6 +6,7 @@ namespace App\Model\Bank\Fio;
 
 use App\Model\Bank\Entity\BankAccount;
 use App\Model\Bank\Enum\BankTransactionSource;
+use App\Model\Bank\Exception\BankStatementUnavailable;
 use App\Model\Bank\Exception\BankTimeLimit;
 use App\Model\Bank\Exception\BankTimeout;
 use App\Model\Bank\Exception\BankWrongTokenAccount;
@@ -16,14 +17,18 @@ use App\Model\Payment\TokenNotSet;
 use App\Model\Utils\MoneyFactory;
 use Cake\Chronos\ChronosDate;
 use FioApi\Download\Entity\Transaction as ApiTransaction;
+use FioApi\Exceptions\ConnectionException;
 use FioApi\Exceptions\InternalErrorException;
+use FioApi\Exceptions\InvalidResponseException;
 use FioApi\Exceptions\TooGreedyException;
 use GuzzleHttp\Exception\TransferException;
 use Psr\Log\LoggerInterface;
+use Throwable;
 
 use function array_map;
 use function array_reverse;
 use function sprintf;
+use function str_replace;
 
 use const PHP_EOL;
 
@@ -78,6 +83,8 @@ class FioClient implements IFioClient
     }
 
     /**
+     * The thrown exceptions do not carry the original one: its message contains the token, see logFailure().
+     *
      * @return ApiTransaction[]
      *
      * @throws BankTimeLimit
@@ -100,17 +107,34 @@ class FioClient implements IFioClient
             }
 
             return $list->getTransactions();
-        } catch (TooGreedyException $e) {
+        } catch (TooGreedyException) {
             $this->logger->warning('Bank account #'.$account->getId().' hit API limit');
 
-            throw new BankTimeLimit('', 0, $e);
-        } catch (TransferException|InternalErrorException $e) {
-            $this->logger->warning(
-                sprintf('Bank account #%d request failed: %s', $account->getId(), $e->getMessage()),
-                ['previous' => $e],
-            );
+            throw new BankTimeLimit('FIO allows only one request per 30 seconds');
+        } catch (ConnectionException|InvalidResponseException $e) {
+            $this->logFailure($account, $e);
 
-            throw new BankTimeout('There was an error when connecting to FIO', $e->getCode(), $e);
+            throw new BankStatementUnavailable('FIO did not send the statement', $e->getCode());
+        } catch (TransferException|InternalErrorException $e) {
+            $this->logFailure($account, $e);
+
+            throw new BankTimeout('There was an error when connecting to FIO', $e->getCode());
         }
+    }
+
+    /** The token is a part of the request URL, which Guzzle repeats in its messages, so it has to be removed from the log. */
+    private function logFailure(BankAccount $account, Throwable $exception): void
+    {
+        $reason = $exception->getMessage();
+        $previous = $exception->getPrevious();
+        if ($previous !== null) {
+            $reason .= ' ('.$previous->getMessage().')';
+        }
+
+        $this->logger->warning(sprintf(
+            'Bank account #%d request failed: %s',
+            $account->getId(),
+            str_replace((string) $account->getToken(), '***', $reason),
+        ));
     }
 }

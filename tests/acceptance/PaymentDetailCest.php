@@ -914,6 +914,74 @@ JS);
         $I->seeNumRecords(1, 'bank_transaction_pairing', ['transaction_key' => $manualTransactionKey]);
     }
 
+    /**
+     * The CI environment has no access to the bank, so every request to FIO fails.
+     *
+     * @group payment
+     */
+    public function storedBankTransactionsStayUsableWhenFioIsUnavailable(): void
+    {
+        $I = $this->I;
+        $unavailable = 'Fio banka teď neposlala výpis z účtu. Zkuste to prosím za chvíli znovu.';
+        $stored = 'Zobrazujeme dříve stažené transakce, ty nejnovější mohou chybět.';
+        $overview = '[data-test="payment-group-bank-account-transactions"]';
+        $groupWarning = '[data-test="payment-group-bank-account-warning"]';
+        $bankAccountId = $this->haveBankAccount('Účet FIO bez spojení', 'fio', 'acceptance-token', '2000942148');
+        $groupId = $this->createSubtypePaymentGroup('event', $bankAccountId);
+        $paymentId = $I->haveInDatabase('pa_payment', [
+            'group_id' => $groupId,
+            'name' => 'Platba při výpadku banky',
+            'amount' => 150,
+            'due_date' => ChronosDate::today()->addWeekdays(1)->format('Y-m-d'),
+            'variable_symbol' => '220004',
+            'constant_symbol' => null,
+            'note' => '',
+            'state' => 'preparing',
+        ]);
+
+        $I->wantTo('work with stored bank transactions while FIO is unavailable');
+
+        // Nothing was downloaded yet, so there is only the reason.
+        $this->openPageAndWaitForElementWithSkautisRetry($I, '/nastaveni/bankovni-ucty/'.$bankAccountId, '[data-test="settings-bank-account-error"]');
+        $I->see($unavailable, '[data-test="settings-bank-account-error"]');
+        $I->dontSee($stored);
+
+        $transactionKey = 'acceptance-fio-stored-'.$groupId;
+        $transactionDate = ChronosDate::today()->format('Y-m-d').' 12:00:00';
+        $I->haveInDatabase('bank_transaction', [
+            'bank_account_id' => $bankAccountId,
+            'import_batch_id' => null,
+            'source' => 'fio',
+            'transaction_key' => $transactionKey,
+            'source_transaction_id' => 'source-'.$transactionKey,
+            'date' => $transactionDate,
+            'amount' => 150,
+            'counter_account' => '123456789/2010',
+            'counter_name' => 'Dříve stažený příjem',
+            'variable_symbol' => null,
+            'constant_symbol' => null,
+            'note' => 'Bankovní úhrada bez VS',
+            'imported_at' => $transactionDate,
+        ]);
+
+        $this->openPageAndWaitForElementWithSkautisRetry($I, '/nastaveni/bankovni-ucty/'.$bankAccountId, '[data-test="settings-bank-account-warning"]');
+        $I->see($unavailable.' '.$stored, '[data-test="settings-bank-account-warning"]');
+        $I->see('Dříve stažený příjem', '[data-test="settings-bank-account-transactions"]');
+        $I->seeNoHorizontalOverflowOnPhone('detail účtu při výpadku banky');
+
+        $this->openPageAndWaitForElementWithSkautisRetry($I, '/platby/skupiny/'.$groupId.'/platby', '[data-test="payment-group-bank-account-toggle"]');
+        $I->clickStable('[data-test="payment-group-bank-account-toggle"]');
+        $I->waitForElementVisible($overview.' .datagrid', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        $I->see($unavailable.' '.$stored, $groupWarning);
+        $I->see('Dříve stažený příjem', $overview);
+
+        $I->disablePopups();
+        $I->clickStable($overview.' .btn-outline-success');
+        $I->waitForText('Bankovní transakce byla ručně spárována s platbou.', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        $I->seeInDatabase('pa_payment', ['id' => $paymentId, 'state' => 'completed']);
+        $I->see($unavailable.' '.$stored, $groupWarning);
+    }
+
     /** @group payment */
     public function paymentGroupWithoutBankAccountDisablesBankAccountOverview(): void
     {

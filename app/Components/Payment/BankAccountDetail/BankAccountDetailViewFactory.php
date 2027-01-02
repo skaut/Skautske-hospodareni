@@ -77,83 +77,75 @@ final class BankAccountDetailViewFactory
             $accessibleGroupIds,
         );
 
-        try {
-            $transactions = $this->accounts->getPersistentTransactions($accountId, self::DAYS_BACK);
-            $domainCandidates = $this->pairingCandidates->getDomainCandidatesForBankAccount($accountId);
-            if (! $includeInvoices) {
-                $domainCandidates = array_values(array_filter(
-                    $domainCandidates,
-                    static fn (PairingCandidate $candidate): bool => $candidate->getInvoice() === null,
-                ));
-            }
-
-            $activePairings = $this->pairings->findActiveByTransactionKeys(
-                array_map(static fn (BankTransaction $transaction): string => $transaction->getTransactionKey(), $transactions),
-            );
-
-            return new BankAccountDetail(
-                $this->buildTransactionRows(
-                    $transactions,
-                    $domainCandidates,
-                    $activePairings,
-                    $groupNames,
-                    $invoiceUnitIds,
-                    $focusTarget?->targetKey,
-                    $includeInvoices,
-                    $transactionView,
-                ),
-                $this->accounts->getImportBatches($accountId),
-                $focusTarget?->label,
-            );
-        } catch (TokenNotSet) {
-            return new BankAccountDetail(null, [], $focusTarget?->label, 'Nemáte vyplněný token pro komunikaci s FIO');
-        } catch (BankTimeLimit) {
-            return new BankAccountDetail(null, [], $focusTarget?->label, BankPairingUiMessages::TIME_LIMIT_MESSAGE);
-        } catch (BankTimeout) {
-            return new BankAccountDetail(null, [], $focusTarget?->label, null, BankPairingUiMessages::TIMEOUT_MESSAGE);
-        } catch (BankWrongTokenAccount $exception) {
-            return new BankAccountDetail(null, [], $focusTarget?->label, null, BankPairingUiMessages::wrongTokenAccountMessage($exception));
+        $loaded = $this->loadTransactions($accountId);
+        if ($loaded->transactions === null) {
+            return new BankAccountDetail(null, [], $focusTarget?->label, $loaded->warningMessage, $loaded->errorMessage);
         }
+
+        $transactions = $loaded->transactions;
+        $domainCandidates = $this->pairingCandidates->getDomainCandidatesForBankAccount($accountId);
+        if (! $includeInvoices) {
+            $domainCandidates = array_values(array_filter(
+                $domainCandidates,
+                static fn (PairingCandidate $candidate): bool => $candidate->getInvoice() === null,
+            ));
+        }
+
+        $activePairings = $this->pairings->findActiveByTransactionKeys(
+            array_map(static fn (BankTransaction $transaction): string => $transaction->getTransactionKey(), $transactions),
+        );
+
+        return new BankAccountDetail(
+            $this->buildTransactionRows(
+                $transactions,
+                $domainCandidates,
+                $activePairings,
+                $groupNames,
+                $invoiceUnitIds,
+                $focusTarget?->targetKey,
+                $includeInvoices,
+                $transactionView,
+            ),
+            $this->accounts->getImportBatches($accountId),
+            $focusTarget?->label,
+            $loaded->warningMessage,
+        );
     }
 
     public function createForPaymentGroup(int $accountId, int $groupId, string $groupName, ?int $paymentId = null): BankAccountDetail
     {
         $focusTarget = $this->resolveFocusTarget($accountId, $paymentId, null, [], [$groupId]);
 
-        try {
-            $transactions = $this->accounts->getPersistentTransactions($accountId, self::DAYS_BACK);
-            $domainCandidates = array_values(array_filter(
-                $this->pairingCandidates->getDomainCandidatesForBankAccount($accountId),
-                static fn (PairingCandidate $candidate): bool => $candidate->getPayment() instanceof Payment,
-            ));
-            $activePairings = $this->pairings->findActiveByTransactionKeys(
-                array_map(static fn (BankTransaction $transaction): string => $transaction->getTransactionKey(), $transactions),
-            );
-
-            return new BankAccountDetail(
-                $this->buildTransactionRows(
-                    $transactions,
-                    $domainCandidates,
-                    $activePairings,
-                    [$groupId => $groupName],
-                    [],
-                    $focusTarget?->targetKey,
-                    false,
-                    null,
-                    $groupId,
-                ),
-                [],
-                $focusTarget?->label,
-            );
-        } catch (TokenNotSet) {
-            return new BankAccountDetail(null, [], $focusTarget?->label, warningMessage: 'Nemáte vyplněný token pro komunikaci s FIO');
-        } catch (BankTimeLimit) {
-            return new BankAccountDetail(null, [], $focusTarget?->label, warningMessage: BankPairingUiMessages::TIME_LIMIT_MESSAGE);
-        } catch (BankTimeout) {
-            return new BankAccountDetail(null, [], $focusTarget?->label, null, BankPairingUiMessages::TIMEOUT_MESSAGE);
-        } catch (BankWrongTokenAccount $exception) {
-            return new BankAccountDetail(null, [], $focusTarget?->label, null, BankPairingUiMessages::wrongTokenAccountMessage($exception));
+        $loaded = $this->loadTransactions($accountId);
+        if ($loaded->transactions === null) {
+            return new BankAccountDetail(null, [], $focusTarget?->label, $loaded->warningMessage, $loaded->errorMessage);
         }
+
+        $transactions = $loaded->transactions;
+        $domainCandidates = array_values(array_filter(
+            $this->pairingCandidates->getDomainCandidatesForBankAccount($accountId),
+            static fn (PairingCandidate $candidate): bool => $candidate->getPayment() instanceof Payment,
+        ));
+        $activePairings = $this->pairings->findActiveByTransactionKeys(
+            array_map(static fn (BankTransaction $transaction): string => $transaction->getTransactionKey(), $transactions),
+        );
+
+        return new BankAccountDetail(
+            $this->buildTransactionRows(
+                $transactions,
+                $domainCandidates,
+                $activePairings,
+                [$groupId => $groupName],
+                [],
+                $focusTarget?->targetKey,
+                false,
+                null,
+                $groupId,
+            ),
+            [],
+            $focusTarget?->label,
+            $loaded->warningMessage,
+        );
     }
 
     /**
@@ -205,6 +197,34 @@ final class BankAccountDetailViewFactory
         $grid->setDataSource($this->buildTransactionGridRows($transactionRows, $incomingOnly));
 
         return $grid;
+    }
+
+    /** When the bank sends nothing now, the transactions downloaded earlier are shown, so the user can go on working. */
+    private function loadTransactions(int $accountId): BankAccountTransactions
+    {
+        try {
+            return new BankAccountTransactions($this->accounts->getPersistentTransactions($accountId, self::DAYS_BACK));
+        } catch (TokenNotSet) {
+            return new BankAccountTransactions(null, 'Nemáte vyplněný token pro komunikaci s FIO');
+        } catch (BankWrongTokenAccount $exception) {
+            return new BankAccountTransactions(null, null, BankPairingUiMessages::wrongTokenAccountMessage($exception));
+        } catch (BankTimeLimit) {
+            return $this->loadStoredTransactions($accountId, BankPairingUiMessages::TIME_LIMIT_MESSAGE)
+                ?? new BankAccountTransactions(null, BankPairingUiMessages::TIME_LIMIT_MESSAGE);
+        } catch (BankTimeout $exception) {
+            $message = BankPairingUiMessages::timeoutMessage($exception);
+
+            return $this->loadStoredTransactions($accountId, $message) ?? new BankAccountTransactions(null, null, $message);
+        }
+    }
+
+    private function loadStoredTransactions(int $accountId, string $reason): ?BankAccountTransactions
+    {
+        $transactions = $this->accounts->getStoredTransactions($accountId, self::DAYS_BACK);
+
+        return $transactions === []
+            ? null
+            : new BankAccountTransactions($transactions, $reason.' '.BankPairingUiMessages::STORED_TRANSACTIONS_MESSAGE);
     }
 
     /**

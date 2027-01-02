@@ -13,6 +13,7 @@ use App\Model\Invoice\Repository\InvoiceSequenceRepository;
 use App\Model\Payment\BankAccount\IBankAccountImporter;
 use App\Model\Payment\Repositories\IBankAccountRepository;
 use App\Model\Payment\Repositories\IGroupRepository;
+use Cake\Chronos\ChronosDate;
 use Codeception\Test\Unit;
 use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
@@ -160,6 +161,27 @@ final class BankAccountServiceTest extends Unit
         $service = $this->createService(transactions: $transactions);
 
         self::assertSame(['tx'], $service->getTransactions(5, 10));
+    }
+
+    public function testGetStoredTransactionsDoesNotAskTheBank(): void
+    {
+        $account = $this->bankAccount(10, false);
+        $repository = m::mock(IBankAccountRepository::class);
+        $repository->shouldReceive('find')->once()->with(5)->andReturn($account);
+
+        $today = ChronosDate::today();
+        $transactions = m::mock(BankTransactionService::class);
+        $transactions->shouldNotReceive('getPersistentTransactionsForPeriod');
+        $transactions->shouldReceive('getStoredTransactionsForPeriod')
+            ->once()
+            ->withArgs(static fn (BankAccount $given, ChronosDate $since, ChronosDate $until): bool => $given->getId() === $account->getId()
+                && $since->equals($today->subDays(60))
+                && $until->equals($today))
+            ->andReturn([]);
+
+        $service = $this->createService(bankAccounts: $repository, transactions: $transactions);
+
+        self::assertSame([], $service->getStoredTransactions(5, 60));
     }
 
     private function createService(

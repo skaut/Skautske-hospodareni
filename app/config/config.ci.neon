@@ -6,6 +6,13 @@ session:
     savePath: "%tempDir%/sessions"
 
 services:
+    # Tests never ask the real bank: the proxy does not exist, so every request fails as if the bank was down.
+    fio.apiClient:
+        arguments!:
+            -
+                proxy: 'http://127.0.0.1:9'
+                connect_timeout: 3
+                timeout: 3
     fioTokenValidator:
         factory: App\Model\Bank\Services\CiFioTokenValidator([
             '1231231230/2010': 'acceptance-fio-token'

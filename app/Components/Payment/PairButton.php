@@ -153,8 +153,8 @@ class PairButton extends BaseControl
             foreach ($this->scope->pair($daysBack) as $message) {
                 $this->getPresenter()->flashMessage($message->message, $message->type);
             }
-        } catch (BankTimeout) {
-            $this->getPresenter()->flashMessage(BankPairingUiMessages::TIMEOUT_MESSAGE, 'danger');
+        } catch (BankTimeout $exception) {
+            $this->getPresenter()->flashMessage(BankPairingUiMessages::timeoutMessage($exception), 'danger');
         } catch (BankTimeLimit) {
             $this->getPresenter()->flashMessage(BankPairingUiMessages::TIME_LIMIT_MESSAGE, 'danger');
         } catch (BankWrongTokenAccount $e) {

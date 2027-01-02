@@ -104,12 +104,13 @@
                         </a>
                     </div>
 
-                    {if $bankAccountDetail === null || $bankAccountDetail->transactionRows === null}
-                        <div class="alert alert-danger mb-0" n:if="$bankAccountDetail?->errorMessage !== null">{$bankAccountDetail->errorMessage}</div>
-                        <div class="alert alert-warning mb-0" n:if="$bankAccountDetail?->warningMessage !== null">{$bankAccountDetail->warningMessage}</div>
-                    {elseif count($bankAccountDetail->transactionRows) > 0}
+                    {var $transactionRows = $bankAccountDetail?->transactionRows}
+                    {var $messageMargin = $transactionRows === null ? 'mb-0' : 'mb-3'}
+                    <div n:class="alert, alert-danger, $messageMargin" role="alert" n:if="$bankAccountDetail?->errorMessage !== null" data-test="payment-group-bank-account-error">{$bankAccountDetail->errorMessage}</div>
+                    <div n:class="alert, alert-warning, $messageMargin" role="alert" n:if="$bankAccountDetail?->warningMessage !== null" data-test="payment-group-bank-account-warning">{$bankAccountDetail->warningMessage}</div>
+                    {if $transactionRows !== null && count($transactionRows) > 0}
                         {control bankAccountTransactionsGrid}
-                    {else}
+                    {elseif $transactionRows !== null}
                         <p class="alert alert-info text-center mb-0">Nebyly nalezeny žádné příchozí transakce.</p>
                     {/if}
                 {else}
