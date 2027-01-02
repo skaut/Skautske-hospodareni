@@ -50,7 +50,7 @@ final class BugReportCest extends BaseAcceptanceCest
         $I->waitForElementVisible('[data-test="admin-bug-report-github-grid"] i.fi-brands-github', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
         $I->seeElement('[data-test="admin-bug-report-github-grid"][href="https://github.com/skaut/Skautske-hospodareni/issues/987"][target="_blank"]');
         $I->seeNumberOfElements('.datagrid-data-row [data-test="admin-bug-report-github-grid"]', 1);
-        $I->seeElement('[data-test="admin-bug-report-vikunja-grid"][href="https://ukoly.example.test/tasks/1234"][target="_blank"] i.fi-rr-list-check');
+        $I->seeElement('[data-test="admin-bug-report-vikunja-grid"][href="https://ukoly.example.test/tasks/1234"][target="_blank"] img.vikunja-icon');
         $I->seeNumberOfElements('.datagrid-data-row [data-test="admin-bug-report-vikunja-grid"]', 1);
 
         $paginatorLayout = $I->executeJS(<<<'JS'

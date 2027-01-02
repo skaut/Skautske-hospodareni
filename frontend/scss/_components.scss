@@ -704,6 +704,12 @@ fieldset:disabled label {
   line-height: 1;
 }
 
+// The Vikunja logo is not in the icon font, so the image takes the size of a font icon.
+.vikunja-icon {
+  width: 1em;
+  height: 1em;
+}
+
 .btn-light {
   border-color: var(--tblr-border-color);
   background: var(--tblr-bg-surface);

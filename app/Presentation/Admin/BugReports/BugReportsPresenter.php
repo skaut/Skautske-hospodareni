@@ -389,7 +389,7 @@ final class BugReportsPresenter extends \App\Presentation\Admin\AdminBasePresent
                     ->target('_blank')
                     ->rel('noopener noreferrer')
                     ->data('test', 'admin-bug-report-vikunja-grid')
-                    ->addHtml(Html::el('i')->class('fi fi-rr-list-check')->setAttribute('aria-hidden', 'true'));
+                    ->addHtml(Html::el('img')->src('/images/vikunja.svg')->class('vikunja-icon')->alt(''));
             })
             ->setRenderCondition(static fn (TechnicalErrorReport $report): bool => $report->hasVikunjaTask());
         $grid->addAction('resolve', '', 'resolve!', ['id' => 'id'])
