@@ -49,13 +49,9 @@ final class BugReportCest extends BaseAcceptanceCest
         $I->see($prefix.' 24', '[data-test="admin-bug-reports-grid"]');
         $I->waitForElementVisible('[data-test="admin-bug-report-github-grid"] i.fi-brands-github', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
         $I->seeElement('[data-test="admin-bug-report-github-grid"][href="https://github.com/skaut/Skautske-hospodareni/issues/987"][target="_blank"]');
-        $I->seeNumberOfElements('[data-test="admin-bug-report-github-grid"]', 1);
-        $I->seeElement('[data-test="admin-bug-report-vikunja-grid"][href="https://ukoly.example.test/tasks/1234"][target="_blank"] i.fi-rr-list-check');
-        $I->seeNumberOfElements('[data-test="admin-bug-report-vikunja-grid"]', 1);
-        Assert::assertTrue($I->executeJS(<<<'JS'
-            return [...document.querySelectorAll('[data-test="admin-bug-reports-grid"] tbody td.col-action')]
-                .every((cell) => new Set([...cell.querySelectorAll('.btn')].map((button) => button.offsetTop)).size === 1);
-            JS), 'akce hlášení jsou v jednom řádku');
+        $I->seeNumberOfElements('.datagrid-data-row [data-test="admin-bug-report-github-grid"]', 1);
+        $I->seeElement('[data-test="admin-bug-report-vikunja-grid"][href="https://ukoly.example.test/tasks/1234"][target="_blank"] img.vikunja-icon');
+        $I->seeNumberOfElements('.datagrid-data-row [data-test="admin-bug-report-vikunja-grid"]', 1);
 
         $paginatorLayout = $I->executeJS(<<<'JS'
             const footer = document.querySelector('[data-test="admin-bug-reports-grid"] .datagrid .row-grid-bottom');
@@ -96,14 +92,55 @@ final class BugReportCest extends BaseAcceptanceCest
         Assert::assertTrue($paginatorLayout['selectHasUsableWidth']);
         Assert::assertTrue($paginatorLayout['controlsOnRightSide']);
         Assert::assertTrue($paginatorLayout['hasPageLinks']);
+    }
 
-        $I->resizeWindow(375, 900);
+    /** @group bug-report */
+    public function adminBugReportGridKeepsActionsInView(): void
+    {
+        $I = $this->I;
+
+        $this->haveAdminRole();
+        $this->haveBugReport([
+            'description' => 'Když otevřu detail https://h.skauting.cz/platby/skupiny/5916/platby nebo seznam, přichází chyba 400.',
+            'reported_url' => 'https://h.skauting.cz/jednotka/27410/kniha/1234567/doklady',
+            'reporter_display_name' => 'Maxmilián Nejedlý-Novotný',
+            'reporter_email' => 'maxmilian.nejedly-novotny@stredisko-priklad.example.test',
+            'role_name' => 'Středisko: vedoucí/admin - 116.06.021-5',
+            'github_issue_number' => 987,
+            'github_issue_url' => 'https://github.com/skaut/Skautske-hospodareni/issues/987',
+            'vikunja_task_id' => 1234,
+            'vikunja_task_identifier' => '#56',
+            'vikunja_task_url' => 'https://ukoly.example.test/tasks/1234',
+        ]);
+
         $I->amOnPage('/admin/hlaseni-chyb');
-        $I->waitForElementVisible('[data-test="admin-bug-reports-page"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
-        Assert::assertTrue(
-            $I->executeJS('return document.documentElement.scrollWidth <= window.innerWidth;'),
-            'na telefonu se do strany posouvá jen tabulka, ne celá stránka',
-        );
+        $I->waitForElementVisible('[data-test="admin-bug-reports-grid"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        foreach ([1920, 1440, 1280, 1024, 375] as $width) {
+            $I->resizeWindow($width, 900);
+            $layout = $I->executeJS(<<<'JS'
+                const wrapper = document.querySelector('[data-test="admin-bug-reports-grid"] .table-responsive');
+                const bounds = wrapper.getBoundingClientRect();
+                const rows = [...wrapper.querySelectorAll('tbody .datagrid-row-actions')]
+                    .filter((row) => row.offsetParent !== null)
+                    .map((row) => [...row.querySelectorAll('.btn')].map((button) => button.getBoundingClientRect()));
+
+                return {
+                    mostButtons: Math.max(...rows.map((buttons) => buttons.length)),
+                    buttonsInView: rows.flat().every((button) => button.left >= bounds.left && button.right <= bounds.right),
+                    buttonsInOneLine: rows.every((buttons) => new Set(buttons.map((button) => Math.round(button.top))).size === 1),
+                    tableOverflow: wrapper.scrollWidth - wrapper.clientWidth,
+                    pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+                };
+                JS);
+
+            Assert::assertSame(4, $layout['mostButtons'], $width.' px: hlášení má všechny čtyři akce');
+            Assert::assertTrue($layout['buttonsInView'], $width.' px: tlačítka jsou vidět bez posouvání');
+            Assert::assertTrue($layout['buttonsInOneLine'], $width.' px: tlačítka jsou v jednom řádku');
+            Assert::assertSame(0, $layout['pageOverflow'], $width.' px: stránka se neposouvá do strany');
+            if ($width > 375) {
+                Assert::assertSame(0, $layout['tableOverflow'], $width.' px: na počítači nemá tabulka posuvník');
+            }
+        }
     }
 
     /**

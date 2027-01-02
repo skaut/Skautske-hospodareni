@@ -360,19 +360,17 @@ final class BugReportsPresenter extends \App\Presentation\Admin\AdminBasePresent
         $grid->addColumnText('description', 'Popis')
             ->setRenderer(static fn (TechnicalErrorReport $report): string => Strings::truncate($report->getDescription(), 90))
             ->setFilterText();
-        $grid->addColumnText('notificationSentAt', 'E-mail')
-            ->setRenderer(static fn (TechnicalErrorReport $report): string => $report->wasNotificationSent() ? 'Odesláno' : 'Chyba');
 
         $grid->addAction('detail', '', 'detail', ['id' => 'id'])
             ->setIcon('fi fi-rr-eye')
             ->setTitle('Zobrazit detail')
-            ->setClass('btn btn-sm btn-light m-1')
+            ->setClass('btn btn-sm btn-light')
             ->setDataAttribute('test', 'admin-bug-report-detail-grid');
         $grid->addAction('github', '', 'detail', ['id' => 'id'])
             ->setRenderer(static function (TechnicalErrorReport $report): Html {
                 return Html::el('a')
                     ->href((string) $report->getGitHubIssueUrl())
-                    ->class('btn btn-sm btn-light m-1')
+                    ->class('btn btn-sm btn-light')
                     ->title('Otevřít GitHub issue')
                     ->target('_blank')
                     ->rel('noopener noreferrer')
@@ -384,18 +382,18 @@ final class BugReportsPresenter extends \App\Presentation\Admin\AdminBasePresent
             ->setRenderer(static function (TechnicalErrorReport $report): Html {
                 return Html::el('a')
                     ->href((string) $report->getVikunjaTaskUrl())
-                    ->class('btn btn-sm btn-light m-1')
+                    ->class('btn btn-sm btn-light')
                     ->title('Otevřít úkol ve Vikunji')
                     ->target('_blank')
                     ->rel('noopener noreferrer')
                     ->data('test', 'admin-bug-report-vikunja-grid')
-                    ->addHtml(Html::el('i')->class('fi fi-rr-list-check')->setAttribute('aria-hidden', 'true'));
+                    ->addHtml(Html::el('img')->src('/images/vikunja.svg')->class('vikunja-icon')->alt(''));
             })
             ->setRenderCondition(static fn (TechnicalErrorReport $report): bool => $report->hasVikunjaTask());
         $grid->addAction('resolve', '', 'resolve!', ['id' => 'id'])
             ->setIcon('fi fi-rr-check-circle')
             ->setTitle('Potvrdit opravu')
-            ->setClass('btn btn-sm btn-outline-success m-1')
+            ->setClass('btn btn-sm btn-outline-success')
             ->setDataAttribute('test', 'admin-bug-report-resolve-grid')
             ->setConfirmation(
                 new StringConfirmation('Opravdu chcete potvrdit opravu hlášení #%s?', 'id'),

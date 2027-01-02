@@ -345,6 +345,33 @@ body[data-page-help-expanded="false"] .page-heading:not([data-page-help-initiali
   overflow-wrap: anywhere;
 }
 
+// Long e-mails, addresses and texts wrap anywhere, so the table never needs a scrollbar
+// on a computer and the actions stay in view.
+.bug-report-grid {
+  .col-reporterEmail,
+  .col-reportedUrl {
+    width: 16%;
+  }
+
+  .col-description {
+    width: 20%;
+  }
+
+  > tbody .col-reporterEmail,
+  > tbody .col-reportedUrl,
+  > tbody .col-description {
+    overflow-wrap: anywhere;
+  }
+}
+
+// A phone or a tablet is too narrow for all the columns. Only the data scroll there,
+// the actions have their own row that stays in view.
+@container (max-width: 48rem) {
+  .bug-report-grid {
+    min-width: 64rem;
+  }
+}
+
 .form-label,
 .col-form-label,
 .form-check-label,
@@ -675,6 +702,12 @@ fieldset:disabled label {
 
 .btn > i {
   line-height: 1;
+}
+
+// The Vikunja logo is not in the icon font, so the image takes the size of a font icon.
+.vikunja-icon {
+  width: 1em;
+  height: 1em;
 }
 
 .btn-light {
