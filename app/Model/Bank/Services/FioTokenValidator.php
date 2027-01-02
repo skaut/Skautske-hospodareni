@@ -11,8 +11,13 @@ use FioApi\Exceptions\ConnectionException;
 use FioApi\Exceptions\InternalErrorException;
 use FioApi\Exceptions\InvalidResponseException;
 use FioApi\Exceptions\TooGreedyException;
+use GuzzleHttp\Exception\TransferException;
 use InvalidArgumentException;
 
+/**
+ * The thrown exceptions do not carry the original one: the token is a part of the request URL, which Guzzle repeats
+ * in its messages.
+ */
 final class FioTokenValidator implements FioTokenValidatorInterface
 {
     public function __construct(private readonly IDownloaderFactory $downloaderFactory)
@@ -27,12 +32,12 @@ final class FioTokenValidator implements FioTokenValidatorInterface
             $list = $this->downloaderFactory
                 ->create($token)
                 ->downloadFromTo($today, $today);
-        } catch (TooGreedyException $exception) {
-            throw new InvalidArgumentException('Token se teď nepodařilo ověřit, protože Fio dovoluje dotaz se stejným tokenem nejvýše jednou za 30 sekund. Zkuste uložení za chvíli znovu.', 0, $exception);
-        } catch (InternalErrorException $exception) {
-            throw new InvalidArgumentException('Fio token není platný nebo ještě není aktivní. Nově vytvořený token lze podle Fio použít až po 5 minutách od autorizace.', 0, $exception);
-        } catch (ConnectionException|InvalidResponseException $exception) {
-            throw new InvalidArgumentException('Token se nepodařilo ověřit kvůli chybě komunikace s Fio bankou. Zkuste uložení za chvíli znovu.', 0, $exception);
+        } catch (TooGreedyException) {
+            throw new InvalidArgumentException('Token se teď nepodařilo ověřit, protože Fio dovoluje dotaz se stejným tokenem nejvýše jednou za 30 sekund. Zkuste uložení za chvíli znovu.');
+        } catch (InternalErrorException) {
+            throw new InvalidArgumentException('Fio token není platný nebo ještě není aktivní. Nově vytvořený token lze podle Fio použít až po 5 minutách od autorizace.');
+        } catch (ConnectionException|InvalidResponseException|TransferException) {
+            throw new InvalidArgumentException('Token se nepodařilo ověřit kvůli chybě komunikace s Fio bankou. Zkuste uložení za chvíli znovu.');
         }
 
         $intendedAccount = $accountNumber->getNumber().'/'.$accountNumber->getBankCode();
