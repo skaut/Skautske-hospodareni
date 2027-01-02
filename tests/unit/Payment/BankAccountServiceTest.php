@@ -19,7 +19,6 @@ use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
 use Helpers;
 use Mockery as m;
-use Nette\Caching\Cache;
 use Skautis\Wsdl\WsdlException;
 
 final class BankAccountServiceTest extends Unit
@@ -190,7 +189,6 @@ final class BankAccountServiceTest extends Unit
         ?IUnitResolver $unitResolver = null,
         ?BankTransactionService $transactions = null,
         ?IBankAccountImporter $importer = null,
-        ?Cache $cache = null,
         ?InvoiceSequenceRepository $invoiceSequences = null,
         ?BankTransactionImportBatchRepository $transactionImportBatches = null,
     ): BankAccountService {
@@ -203,7 +201,6 @@ final class BankAccountServiceTest extends Unit
             $unitResolver ?? $this->unitResolver(),
             $transactions ?? m::mock(BankTransactionService::class),
             $importer ?? m::mock(IBankAccountImporter::class),
-            $cache ?? m::mock(Cache::class),
             m::mock(Repositories\IPaymentRepository::class),
             m::mock(InvoiceRepository::class),
             $invoiceSequences ?? m::mock(InvoiceSequenceRepository::class),
