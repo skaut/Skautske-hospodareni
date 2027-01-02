@@ -16,6 +16,7 @@
     {else}
         <form n:name="form" class="inline-errors">
             {var $collision = $form['variableSymbol']->getOption('collision')}
+            <div n:foreach="$form->getOwnErrors() as $error" class="alert alert-danger" role="alert" data-test="payment-dialog-form-error">{$error}</div>
             {if $collision !== null}
                 {include 'VariableSymbolCollision.latte', collision => $collision}
                 <p>

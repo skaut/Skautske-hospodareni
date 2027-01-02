@@ -22,6 +22,7 @@ class PaymentDetailCest extends PaymentAcceptanceCest
 {
     private const FIRST_SYMBOL_INPUT = '.modal.show [data-test="generate-variable-symbols-first"]';
     private const GENERATE_SYMBOLS_SUBMIT = '.modal.show .modal-footer [data-test="generate-variable-symbols-submit"]';
+    private const EXPIRED_FORM_MESSAGE = 'Vypršela platnost formuláře, zkuste to ještě jednou.';
 
     /** @group payment */
     public function openPaymentGroupOnCanonicalUrl(): void
@@ -1405,6 +1406,12 @@ JS);
         $I->waitForText('První kolizní VS je '.($first + 2), AcceptanceTester::ELEMENT_LOAD_TIMEOUT, '.modal.show [data-test="generate-variable-symbols-error"]');
         $I->seeNumRecords(2, 'pa_payment', ['group_id' => $groupId, 'variable_symbol' => null]);
 
+        $I->amGoingTo('send the form after its protection expired');
+        $this->expireForm('frm-generateVariableSymbolsDialog-form');
+        $I->clickStable(self::GENERATE_SYMBOLS_SUBMIT, waitForOverlays: false);
+        $I->waitForText(self::EXPIRED_FORM_MESSAGE, AcceptanceTester::ELEMENT_LOAD_TIMEOUT, '.modal.show [data-test="generate-variable-symbols-form-error"]');
+        $I->seeNumRecords(2, 'pa_payment', ['group_id' => $groupId, 'variable_symbol' => null]);
+
         $I->amGoingTo('choose a free series');
         $I->fillFieldStable(self::FIRST_SYMBOL_INPUT, (string) ($first + 3), AcceptanceTester::ELEMENT_LOAD_TIMEOUT, false);
         $I->clickStable(self::GENERATE_SYMBOLS_SUBMIT, waitForOverlays: false);
@@ -1465,6 +1472,11 @@ JS);
         $I->dontSeeInDatabase('pa_payment', ['name' => $paymentName]);
 
         $I->fillFieldStable($symbolInput, (string) ($first + 3), AcceptanceTester::ELEMENT_LOAD_TIMEOUT, false);
+        $this->expireForm('frm-paymentDialog-form');
+        $I->clickStable('.modal.show .modal-footer input[name="send"][form="frm-paymentDialog-form"]', waitForOverlays: false);
+        $I->waitForText(self::EXPIRED_FORM_MESSAGE, AcceptanceTester::ELEMENT_LOAD_TIMEOUT, '.modal.show [data-test="payment-dialog-form-error"]');
+        $I->dontSeeInDatabase('pa_payment', ['name' => $paymentName]);
+
         $this->page->submitPayment($paymentName);
         $I->seeInDatabase('pa_payment', ['name' => $paymentName, 'variable_symbol' => (string) ($first + 3)]);
     }
@@ -1523,6 +1535,12 @@ JS);
         $this->havePayment($blockingGroupId, 'Obsazený VS 2', (string) ($first + 2));
 
         return [$first, $groupId];
+    }
+
+    /** Breaks the protection token, as when the session ends while the form is open. */
+    private function expireForm(string $formId): void
+    {
+        $this->I->executeJS('document.getElementById(arguments[0]).elements["_token_"].value = "expired";', [$formId]);
     }
 
     private function havePayment(int $groupId, string $name, ?string $variableSymbol): int

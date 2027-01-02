@@ -7,6 +7,7 @@
         {var $input = $form['variableSymbol']}
         {var $collision = $input->getOption('collision')}
 
+        <div n:foreach="$form->getOwnErrors() as $error" class="alert alert-danger" role="alert" data-test="generate-variable-symbols-form-error">{$error}</div>
         {if $collision !== null}
             {include 'VariableSymbolCollision.latte', collision => $collision}
             <p>
