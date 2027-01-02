@@ -207,7 +207,12 @@ final class PaymentEmailTaskHandler implements TaskHandler
             throw new TaskFailed('E-mail odesílatele skupiny už není propojený.', abortJob: true);
         } catch (PaymentHasNoEmails) {
             throw new TaskFailed('Platba nemá vyplněný e-mail.');
-        } catch (InvalidBankAccount|BankAccountNotFound) {
+        } catch (InvalidBankAccount|BankAccountNotFound $exception) {
+            // The group has its account, only the QR code of this payment cannot be made, so the others may go out.
+            if ($exception instanceof InvalidBankAccount && $group->getBankAccountId() !== null) {
+                throw new TaskFailed('QR kód platby nejde vytvořit. Zkontrolujte, že název platby neobsahuje hvězdičku a že má skupina platné číslo účtu.', previous: $exception);
+            }
+
             throw new TaskFailed('Šablona e-mailu potřebuje bankovní účet, který skupina nemá.', abortJob: true);
         }
     }

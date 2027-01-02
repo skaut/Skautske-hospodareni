@@ -14,7 +14,7 @@ Platí jedno pravidlo: **každý e-mail plateb odchází přes frontu**, i jeden
 | Dokončení platby (Zaplaceno, párování s bankou, import výpisu) | potvrzení o úhradě |
 | Automatické upomínky (cron) | upomínka |
 
-Upomínka poslaná ručně a automatická upomínka jsou pro frontu stejný e-mail. Ve frontě tak může čekat nebo běžet jen jedna z nich. Když čeká ruční upomínka, automatická se ten den nezařadí, a když ruční upomínka odejde, automatická už se nepošle. Do fronty se dostane jen e-mail, který může odejít. Když skupina nemá odesílatele, Google její odesílatele odmítá (viz [Když Google odmítne e-mail odesílatele](#když-google-odmítne-e-mail-odesílatele)) nebo má šablonu e-mailu vypnutou, nezařadí se nic. Nezařadí se ani e-mail platby bez e-mailové adresy, uzavřené platby a upomínka platby, která ji teď dostat nemůže (není po splatnosti nebo už dnes upomínku dostala). Uživatel se hned dozví, u kolika plateb a proč.
+Upomínka poslaná ručně a automatická upomínka jsou pro frontu stejný e-mail. Ve frontě tak může čekat nebo běžet jen jedna z nich. Když čeká ruční upomínka, automatická se ten den nezařadí, a když ruční upomínka odejde, automatická už se nepošle. Do fronty se dostane jen e-mail, který může odejít. Když skupina nemá odesílatele, Google její odesílatele odmítá (viz [Když Google odmítne e-mail odesílatele](#když-google-odmítne-e-mail-odesílatele)), má šablonu e-mailu vypnutou nebo šablona obsahuje číslo účtu či QR kód a skupina nemá bankovní účet, nezařadí se nic. (O účet může skupina přijít i po uložení šablony, například když ho někdo smaže.) Nezařadí se ani e-mail platby bez e-mailové adresy, uzavřené platby a upomínka platby, která ji teď dostat nemůže (není po splatnosti nebo už dnes upomínku dostala). Uživatel se hned dozví, u kolika plateb a proč.
 
 Co se nemění: typy e-mailů, šablony, záznam o odeslání u platby (počet obálek v seznamu) a jméno odesílatele. Do záznamu i do šablony se dosadí jméno toho, kdo e-maily zadal. U automatických úloh je to „AUTOMAT“, jako dřív. Údaje platby (částka, VS, příjemci) se berou až v okamžiku odeslání. Když se platba mezitím zaplatí nebo zruší, upomínka se vynechá.
 
@@ -73,7 +73,7 @@ Na detailu platební skupiny je panel „Odesílání e-mailů na pozadí“. Vi
 
 ## Administrace
 
-- **Admin → Fronta úloh** (`/admin/fronta`) ukazuje stav podle typu úloh (čeká, zpracovává se a výsledky za 24 hodin) a všechny dávky napříč skupinami, které se zpracovávají nebo skončily s problémem. Dál ukazuje statistiku posledních běhů. Ukládají se jen běhy, které něco zpracovaly; běh bez času konce přerušil hosting.
+- **Admin → Fronta úloh** (`/admin/fronta`) ukazuje stav podle typu úloh (čeká, zpracovává se a výsledky za 24 hodin) a všechny dávky napříč skupinami, které se zpracovávají nebo skončily s problémem. U každé dávky je důvod, proč úlohy neproběhly, a kolika se týká. Jména plátců tu nejsou, vidí je jen ten, kdo smí otevřít skupinu. Dál ukazuje statistiku posledních běhů. Ukládají se jen běhy, které něco zpracovaly; běh bez času konce přerušil hosting.
 - **Admin → Cron** ukazuje u každé automatizace její využití: počet otevřených skupin s automatickým párováním a s automatickými upomínkami a počet čekajících úloh fronty. Uzavřené skupiny se nepočítají.
 
 Dokončené dávky a záznamy běhů se mažou po 30 dnech.

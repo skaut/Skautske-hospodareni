@@ -727,6 +727,27 @@ JS);
             'stop_reason' => 'empty',
             'pending_after' => 0,
         ]);
+        $jobId = $I->haveInDatabase('task_queue_job', [
+            'type' => 'payment_email',
+            'scope_type' => 'payment_group',
+            'scope_id' => 987654,
+            'label' => 'Platební údaje',
+            'created_at' => date('Y-m-d H:i:s', time() - 120),
+            'created_by_name' => 'Acceptance Admin',
+        ]);
+        $senderReason = 'Propojení účtu acceptance@hospodareni.loc s Gmailem přestalo platit.';
+        foreach ([['Plátce A', $senderReason], ['Plátce B', $senderReason], ['Plátce C', 'Platba nemá vyplněný e-mail.']] as [$label, $reason]) {
+            $I->haveInDatabase('task_queue_item', [
+                'job_id' => $jobId,
+                'state' => 'failed',
+                'payload' => '{}',
+                'label' => $label,
+                'attempts' => 1,
+                'available_at' => date('Y-m-d H:i:s', time() - 120),
+                'finished_at' => date('Y-m-d H:i:s', time() - 110),
+                'message' => $reason,
+            ]);
+        }
 
         $I->wantTo('see the task queue and how much the automation is used');
 
@@ -739,6 +760,14 @@ JS);
         $I->seeElement('[data-test="admin-nav-task-queue"].btn-primary');
         $I->see('E-maily plateb', '[data-test="admin-task-queue-types"]');
         $I->see('fronta je prázdná', '[data-test="admin-task-queue-run-'.$runId.'"]');
+
+        // Each reason shows once with its count; the payers are for people with the right to the group only.
+        $job = '[data-test="admin-task-queue-job-'.$jobId.'"]';
+        $I->see('neproběhlo 3', $job);
+        $I->see('2× '.$senderReason, $job.' [data-test="admin-task-queue-job-reasons"]');
+        $I->see('1× Platba nemá vyplněný e-mail.', $job.' [data-test="admin-task-queue-job-reasons"]');
+        $I->seeNumberOfElements($job.' [data-test="admin-task-queue-job-reasons"] li', 2);
+        $I->dontSee('Plátce A');
         $I->seeNoHorizontalOverflowOnPhone('fronta úloh');
 
         $I->deleteFromDatabase('task_queue_run', ['id' => $runId]);

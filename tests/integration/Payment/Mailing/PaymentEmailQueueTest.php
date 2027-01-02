@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Model\Payment\IntegrationTests;
 
+use App\Model\Bank\Entity\BankAccount;
 use App\Model\Common\EmailAddress;
 use App\Model\Common\Services\CommandBus;
 use App\Model\Common\Services\QueryBus;
@@ -66,7 +67,7 @@ final class PaymentEmailQueueTest extends IntegrationTest
     /** @return string[] */
     protected function getTestedAggregateRoots(): array
     {
-        return [Group::class, Payment::class, GoogleOAuth::class, TaskItem::class, TaskQueueRun::class];
+        return [Group::class, Payment::class, BankAccount::class, GoogleOAuth::class, TaskItem::class, TaskQueueRun::class];
     }
 
     protected function _before(): void
@@ -189,6 +190,41 @@ final class PaymentEmailQueueTest extends IntegrationTest
         self::assertSame(0, $dispatch->queued);
         self::assertNotNull($dispatch->blocked);
         $this->tester->dontSeeInDatabase('task_queue_item', []);
+    }
+
+    /** The group lost its account after the template was saved, every e-mail of the batch would only fail. */
+    public function testTemplateWithAccountOfGroupWithoutItQueuesNothing(): void
+    {
+        $this->createGroup(infoBody: 'Zaplaťte na účet %account%.');
+        $paymentId = $this->createPayment();
+
+        $info = $this->emailQueue->send($this->groupId, EmailType::get(EmailType::PAYMENT_INFO), [$paymentId]);
+
+        self::assertSame(0, $info->queued);
+        self::assertStringContainsString('skupina nemá bankovní účet', (string) $info->blocked);
+        $this->tester->dontSeeInDatabase('task_queue_item', []);
+
+        // The template of the reminder needs no account, so it may go out.
+        self::assertSame(1, $this->emailQueue->send($this->groupId, EmailType::get(EmailType::PAYMENT_REMINDER), [$paymentId])->queued);
+    }
+
+    /** One payment whose QR code cannot be made must not stop the others, nor blame a missing account. */
+    public function testPaymentWithoutPossibleQrCodeFailsAlone(): void
+    {
+        $this->createGroup(infoBody: 'Zaplaťte prosím: %qrcode%', withBankAccount: true);
+        $refusedId = $this->createPayment();
+        $sentId = $this->createPayment();
+        $this->entityManager->getConnection()->executeStatement('UPDATE pa_payment SET name = ? WHERE id = ?', ['Tábor *záloha*', $refusedId]);
+        $this->entityManager->clear();
+
+        $dispatch = $this->emailQueue->send($this->groupId, EmailType::get(EmailType::PAYMENT_INFO), [$refusedId, $sentId]);
+        $this->processQueue();
+
+        self::assertSame(2, $dispatch->queued);
+        self::assertCount(1, $this->mailer->messages);
+        $this->tester->seeInDatabase('pa_payment_sent_emails', ['payment_id' => $sentId]);
+        $message = (string) $this->tester->grabFromDatabase('task_queue_item', 'message', ['state' => TaskItemState::FAILED->value]);
+        self::assertStringContainsString('QR kód platby nejde vytvořit', $message);
     }
 
     /** A reminder sent by hand and an automatic one are the same e-mail: only one of them may wait or run. */
@@ -429,10 +465,15 @@ final class PaymentEmailQueueTest extends IntegrationTest
         $this->entityManager->clear();
     }
 
-    private function createGroup(?int $reminderDaysAfterDue = null, bool $withSender = true, bool $withConfirmation = false): void
-    {
+    private function createGroup(
+        ?int $reminderDaysAfterDue = null,
+        bool $withSender = true,
+        bool $withConfirmation = false,
+        string $infoBody = 'Zaplaťte prosím %amount%.',
+        bool $withBankAccount = false,
+    ): void {
         $emails = [
-            EmailType::PAYMENT_INFO => new EmailTemplate('Platba %name%', 'Zaplaťte prosím %amount%.'),
+            EmailType::PAYMENT_INFO => new EmailTemplate('Platba %name%', $infoBody),
             EmailType::PAYMENT_REMINDER => new EmailTemplate('Upomínka %name%', 'Připomínáme platbu.'),
         ];
 
@@ -447,7 +488,7 @@ final class PaymentEmailQueueTest extends IntegrationTest
             Helpers::createEmptyPaymentDefaults(),
             $emails,
             $withSender ? OAuthId::fromString(self::OAUTH_ID) : null,
-            null,
+            $withBankAccount ? $this->createBankAccount() : null,
             remindersEnabled: true,
             reminderDaysAfterDue: $reminderDaysAfterDue,
         );
@@ -483,6 +524,20 @@ final class PaymentEmailQueueTest extends IntegrationTest
     private function processQueue(): void
     {
         $this->tester->grabService(TaskQueueProcessor::class)->processDue(microtime(true) + 60);
+    }
+
+    private function createBankAccount(): int
+    {
+        return (int) $this->tester->haveInDatabase('pa_bank_account', [
+            'unit_id' => 11,
+            'name' => 'Hlavní',
+            'token' => null,
+            'created_at' => (new DateTimeImmutable())->format('Y-m-d H:i:s'),
+            'allowed_for_subunits' => 0,
+            'number_prefix' => null,
+            'number_number' => '2000942144',
+            'number_bank_code' => '2010',
+        ]);
     }
 
     private function createOAuth(): void

@@ -51,7 +51,7 @@
     <section class="card mb-4" data-test="admin-task-queue-jobs">
         <div class="card-body">
             <h2 class="h5 mb-2">Dávky</h2>
-            <p class="small text-body-secondary">Dávky, které se právě zpracovávají, a dokončené dávky s problémem, které ve skupině ještě nikdo neskryl.</p>
+            <p class="small text-body-secondary">Dávky, které se právě zpracovávají, a dokončené dávky s problémem, které ve skupině ještě nikdo neskryl. U problémů je i jejich důvod.</p>
 
             {if $overview->jobs === []}
                 <p class="text-body-secondary mb-0">Žádná dávka se nezpracovává a žádná neskončila s problémem.</p>
@@ -81,6 +81,12 @@
                                     {if $job->failed > 0}<span class="text-danger">neproběhlo {$job->failed}</span>{/if}
                                     {if $job->uncertain > 0}<span class="text-warning-emphasis">nejisté {$job->uncertain}</span>{/if}
                                     {if $job->skipped > 0}<span class="text-body-secondary">vynecháno {$job->skipped}</span>{/if}
+                                    {* A whole batch usually fails for one reason, the count then repeats the one above. *}
+                                    {var $reasons = $job->getProblemsByReason(\App\Model\TaskQueue\TaskItemState::FAILED) + $job->getProblemsByReason(\App\Model\TaskQueue\TaskItemState::UNCERTAIN)}
+                                    <ul n:if="$reasons !== []" class="list-unstyled small mb-0" data-test="admin-task-queue-job-reasons">
+                                        <li n:foreach="$reasons as $reason => $labels">{if count($reasons) > 1}{count($labels)}× {/if}{$reason}</li>
+                                    </ul>
+                                    <div n:if="$job->postponedReason !== null" class="small">{$job->postponedReason}</div>
                                 </td>
                                 <td>
                                     {if $job->stalled}
