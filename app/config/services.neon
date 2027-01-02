@@ -166,7 +166,7 @@ services:
         factory: GuzzleHttp\Client
         arguments:
             -
-                timeout: 300
+                timeout: 26
                 version: 1.1
                 curl:
                     # CURLOPT_SSLVERSION => CURL_SSLVERSION_TLSv1_2 | CURL_SSLVERSION_MAX_TLSv1_2
