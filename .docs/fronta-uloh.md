@@ -73,7 +73,7 @@ Na detailu platební skupiny je panel „Odesílání e-mailů na pozadí“. Vi
 
 ## Administrace
 
-- **Admin → Fronta úloh** (`/admin/fronta`) ukazuje stav podle typu úloh (čeká, zpracovává se a výsledky za 24 hodin) a všechny dávky napříč skupinami, které se zpracovávají nebo skončily s problémem. Dál ukazuje statistiku posledních běhů. Ukládají se jen běhy, které něco zpracovaly; běh bez času konce přerušil hosting.
+- **Admin → Fronta úloh** (`/admin/fronta`) ukazuje stav podle typu úloh (čeká, zpracovává se a výsledky za 24 hodin) a všechny dávky napříč skupinami, které se zpracovávají nebo skončily s problémem. U každé dávky je důvod, proč úlohy neproběhly, a kolika se týká. Jména plátců tu nejsou, vidí je jen ten, kdo smí otevřít skupinu. Dál ukazuje statistiku posledních běhů. Ukládají se jen běhy, které něco zpracovaly; běh bez času konce přerušil hosting.
 - **Admin → Cron** ukazuje u každé automatizace její využití: počet otevřených skupin s automatickým párováním a s automatickými upomínkami a počet čekajících úloh fronty. Uzavřené skupiny se nepočítají.
 
 Dokončené dávky a záznamy běhů se mažou po 30 dnech.
