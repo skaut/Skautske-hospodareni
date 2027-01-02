@@ -72,7 +72,8 @@ abstract class PaymentAcceptanceCest extends BaseAcceptanceCest
             'sisId' => 1000 + random_int(1, 100000),
             'name' => uniqid('Payment subtype '.$type.' ', true),
             'amount' => 10000, // 100 Kč v haléřích
-            'due_date' => ChronosDate::today()->format('Y-m-d'),
+            // The group form accepts only a working day, so today would fail at the weekend.
+            'due_date' => ChronosDate::today()->addWeekdays(1)->format('Y-m-d'),
             'constant_symbol' => null,
             'next_variable_symbol' => null,
             'state' => 'open',
