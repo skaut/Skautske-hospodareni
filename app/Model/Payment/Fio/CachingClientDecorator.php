@@ -7,23 +7,29 @@ namespace App\Model\Payment\Fio;
 use App\Model\Bank\Entity\BankAccount;
 use App\Model\Bank\Exception\BankTimeLimit;
 use App\Model\Bank\Exception\BankTimeout;
+use App\Model\Bank\Exception\BankWrongTokenAccount;
 use App\Model\Bank\Transaction;
 use Cake\Chronos\ChronosDate;
 use Nette\Caching\Cache;
 
+use function array_filter;
+use function array_values;
 use function hash;
 use function sprintf;
 
+/**
+ * FIO allows one request per 30 seconds and token, but one page may need the transactions more than once, even for
+ * different periods: the overview shows the last 60 days and pairing asks for the days since the last pairing.
+ * That is why the lists and failures of this request are remembered for the account and its token.
+ */
 class CachingClientDecorator implements IFioClient
 {
     private const EXPIRATION = '5 minutes';
 
-    /**
-     * Failures of this request. One page may need the transactions twice; asking a failing bank again would only
-     * double the waiting and end with the time limit instead of the real reason.
-     *
-     * @var array<string, BankTimeLimit|BankTimeout>
-     */
+    /** @var array<string, list<array{since: ChronosDate, until: ChronosDate, transactions: Transaction[]}>> */
+    private array $lists = [];
+
+    /** @var array<string, BankTimeLimit|BankTimeout|BankWrongTokenAccount> */
     private array $failures = [];
 
     public function __construct(private IFioClient $inner, private Cache $cache)
@@ -34,32 +40,52 @@ class CachingClientDecorator implements IFioClient
     public function getTransactions(ChronosDate $since, ChronosDate $until, BankAccount $account): array
     {
         // The number and the token are in the key, so a changed account never gets transactions of the previous one.
-        $key = sprintf(
-            '%d-%s-%s-%s-%s',
-            $account->getId(),
-            $account->getNumber(),
-            hash('sha256', (string) $account->getToken()),
-            $since->format('Y-m-d'),
-            $until->format('Y-m-d'),
-        );
+        $source = sprintf('%d-%s-%s', $account->getId(), $account->getNumber(), hash('sha256', (string) $account->getToken()));
 
-        if (isset($this->failures[$key])) {
-            throw $this->failures[$key];
+        foreach ($this->lists[$source] ?? [] as $list) {
+            if ($list['since']->lessThanOrEquals($since) && $list['until']->greaterThanOrEquals($until)) {
+                return $this->filterByPeriod($list['transactions'], $since, $until);
+            }
+        }
+
+        // Another request would only double the waiting and end with the time limit instead of the real reason.
+        if (isset($this->failures[$source])) {
+            throw $this->failures[$source];
         }
 
         try {
-            return $this->cache->load(
-                $key,
+            $transactions = $this->cache->load(
+                sprintf('%s-%s-%s', $source, $since->format('Y-m-d'), $until->format('Y-m-d')),
                 function (?array &$dependencies) use ($since, $until, $account): array {
                     $dependencies[Cache::Expire] = self::EXPIRATION;
 
                     return $this->inner->getTransactions($since, $until, $account);
                 },
             );
-        } catch (BankTimeLimit|BankTimeout $exception) {
-            $this->failures[$key] = $exception;
+        } catch (BankTimeLimit|BankTimeout|BankWrongTokenAccount $exception) {
+            $this->failures[$source] = $exception;
 
             throw $exception;
         }
+
+        $this->lists[$source][] = ['since' => $since, 'until' => $until, 'transactions' => $transactions];
+
+        return $transactions;
+    }
+
+    /**
+     * @param  Transaction[]     $transactions
+     * @return list<Transaction>
+     */
+    private function filterByPeriod(array $transactions, ChronosDate $since, ChronosDate $until): array
+    {
+        return array_values(array_filter(
+            $transactions,
+            static function (Transaction $transaction) use ($since, $until): bool {
+                $date = $transaction->getDate()->format('Y-m-d');
+
+                return $date >= $since->format('Y-m-d') && $date <= $until->format('Y-m-d');
+            },
+        ));
     }
 }
