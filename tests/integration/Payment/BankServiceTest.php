@@ -143,6 +143,48 @@ class BankServiceTest extends IntegrationTest
         self::assertSame([1], $this->activePairedPaymentIds());
     }
 
+    /** @return array<string, array{int, int, int, int[]}> */
+    public static function overviewsOnThePairingPage(): array
+    {
+        return [
+            'no overview' => [7, 0, 7, [1]],
+            'overview longer than the paired period' => [7, 60, 60, [1]],
+            'overview shorter than the paired period' => [90, 60, 90, [1, 2]],
+        ];
+    }
+
+    /**
+     * FIO refuses the second request within 30 seconds, so the longer of both periods is downloaded at once.
+     *
+     * @param int[] $pairedPaymentIds
+     *
+     * @dataProvider overviewsOnThePairingPage
+     */
+    public function testBankIsAskedOnceForThePairedPeriodAndTheOverview(
+        int $daysBack,
+        int $overviewDaysBack,
+        int $downloadedDaysBack,
+        array $pairedPaymentIds,
+    ): void {
+        $bankAccount = $this->createBankAccountFixture('Hlavní');
+        $this->bankAccounts->save($bankAccount);
+        $group = $this->addGroup($bankAccount);
+        $this->addPayment($group, 200, '123'); // ID: 1
+        $this->addPayment($group, 400, '345'); // ID: 2
+
+        $fio = $this->tester->grabService(FioClientStub::class);
+        $fio->setTransactions([
+            $this->createTransaction(200, '123'),
+            new Transaction('old', BankTransactionSource::FIO, new DateTimeImmutable('- 30 days'), MoneyFactory::fromDecimal('400'), '', 'Payer', 345, null, '', 'old'),
+        ]);
+
+        $this->bankService->pairAllGroups([(int) $group->getId()], $daysBack, $overviewDaysBack);
+
+        self::assertEquals([ChronosDate::today()->subDays($downloadedDaysBack)], $fio->getAskedSince());
+        // The older transaction is downloaded for the overview only, the user did not choose to pair its day.
+        self::assertSame($pairedPaymentIds, $this->activePairedPaymentIds());
+    }
+
     public function testPairGroupsSkipsPaymentWithoutVariableSymbol(): void
     {
         $bankAccount = $this->createBankAccountFixture('Hlavní');

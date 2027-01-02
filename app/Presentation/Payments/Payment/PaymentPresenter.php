@@ -154,7 +154,7 @@ final class PaymentPresenter extends PaymentsBasePresenter
     {
         $group = $this->group;
 
-        $this['pairButton']->setGroups([$id]);
+        $this['pairButton']->setGroups([$id], $this->bankAccountTransactionsLoaded ? BankAccountDetailViewFactory::DAYS_BACK : 0);
 
         $this->paymentGroupVisitManager->markVisited((int) $this->getUser()->getId(), $id);
 
@@ -166,7 +166,8 @@ final class PaymentPresenter extends PaymentsBasePresenter
         }
 
         $this->payments = $this->getPaymentsForGroup($id);
-        if ($this->bankAccountTransactionsLoaded) {
+        // Pairing asks the bank first, as it may need a longer period; the overview is then loaded from the same download.
+        if ($this->bankAccountTransactionsLoaded && ! $this->isSignalReceiver('pairButton', true)) {
             $this->refreshBankAccountTransactions($group);
         } else {
             $this->publishBankAccountTemplateParameters($group);
@@ -190,6 +191,14 @@ final class PaymentPresenter extends PaymentsBasePresenter
                 ? $cronJobs[CronJobRegistry::PAYMENT_REMINDERS] ?? null
                 : null,
         ]);
+    }
+
+    public function renderDefault(): void
+    {
+        // Left out in the action and nothing was paired, because the pairing form is filled in wrong.
+        if (! $this->isAjax() && $this->bankAccountTransactionsLoaded && $this->bankAccountDetail === null) {
+            $this->refreshBankAccountTransactions($this->group);
+        }
     }
 
     public function actionPairTransactionToPayment(int $id, int $accountId, string $transactionKey, ?int $paymentId = null): void

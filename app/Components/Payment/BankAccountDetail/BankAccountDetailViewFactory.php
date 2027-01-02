@@ -40,7 +40,7 @@ use function sprintf;
 
 final class BankAccountDetailViewFactory
 {
-    private const DAYS_BACK = 60;
+    public const DAYS_BACK = 60;
 
     public function __construct(
         private readonly BankAccountService $accounts,

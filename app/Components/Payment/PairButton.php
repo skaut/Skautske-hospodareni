@@ -74,15 +74,17 @@ class PairButton extends BaseControl
     /**
      * Select groups to pair.
      *
-     * @param int[] $groupIds
+     * @param int[] $groupIds         only groups the user may edit, as pairing completes their payments
+     * @param int   $overviewDaysBack days of the bank overview shown on the same page, 0 without it
      */
-    public function setGroups(array $groupIds): void
+    public function setGroups(array $groupIds, int $overviewDaysBack = 0): void
     {
         $this->scope = new GroupPairButtonScope(
             $this->payments,
             $this->bankService,
             $this->bankAccountSupport,
             $groupIds,
+            $overviewDaysBack,
         );
     }
 

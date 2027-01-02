@@ -59,7 +59,7 @@ final class CachingClientDecoratorTest extends Unit
         );
     }
 
-    /** The group page loads the overview of 60 days and then pairs a shorter period, FIO would refuse the second request. */
+    /** One page shows the overview of 60 days and pairs a shorter period, FIO would refuse the second request. */
     public function testShorterPeriodIsTakenFromTheListOfTheSameRequest(): void
     {
         $bank = m::mock(IFioClient::class);
@@ -75,6 +75,34 @@ final class CachingClientDecoratorTest extends Unit
         $shorter = $client->getTransactions(new ChronosDate('2026-12-10'), new ChronosDate('2026-12-11'), $this->account());
 
         self::assertSame(['last day', 'first day'], array_map(static fn (Transaction $transaction): string => $transaction->getId(), $shorter));
+    }
+
+    /** Pairing of a longer period downloads also the overview, and the page may be opened again within 30 seconds. */
+    public function testShorterPeriodOfADownloadedListIsReadyForTheNextRequest(): void
+    {
+        $storage = new MemoryStorage();
+        $bank = $this->bank(1);
+        $client = new CachingClientDecorator($bank, new Cache($storage));
+        $client->getTransactions(new ChronosDate('2026-09-13'), new ChronosDate('2026-12-12'), $this->account());
+
+        $overview = $this->load($client, $this->account());
+
+        self::assertEquals($overview, $this->load(new CachingClientDecorator($bank, new Cache($storage)), $this->account()));
+    }
+
+    /** Storing it again would prolong its five minutes. */
+    public function testShorterPeriodOfACachedListIsNotStored(): void
+    {
+        $storage = new MemoryStorage();
+        $bank = $this->bank(2);
+        $lastDay = new ChronosDate('2026-12-12');
+        $this->load(new CachingClientDecorator($bank, new Cache($storage)), $this->account());
+
+        $client = new CachingClientDecorator($bank, new Cache($storage));
+        $this->load($client, $this->account());
+        $client->getTransactions($lastDay, $lastDay, $this->account());
+
+        (new CachingClientDecorator($bank, new Cache($storage)))->getTransactions($lastDay, $lastDay, $this->account());
     }
 
     public function testLongerPeriodIsDownloaded(): void
@@ -135,6 +163,24 @@ final class CachingClientDecoratorTest extends Unit
         $client = new CachingClientDecorator($bank, new Cache(new MemoryStorage()));
 
         $overview = $this->load($client, $this->account());
+        try {
+            $client->getTransactions(new ChronosDate('2026-09-01'), new ChronosDate('2026-12-12'), $this->account());
+            self::fail('The failure of the bank was hidden.');
+        } catch (BankTimeLimit) {
+            self::assertEquals($overview, $this->load($client, $this->account()));
+        }
+    }
+
+    /** Pairing of a longer period is refused, but the overview downloaded a minute ago is still good. */
+    public function testFailureDoesNotHideTheListCachedByAnotherRequest(): void
+    {
+        $storage = new MemoryStorage();
+        $overview = $this->load(new CachingClientDecorator($this->bank(1), new Cache($storage)), $this->account());
+
+        $failingBank = m::mock(IFioClient::class);
+        $failingBank->shouldReceive('getTransactions')->once()->andThrow(new BankTimeLimit());
+        $client = new CachingClientDecorator($failingBank, new Cache($storage));
+
         try {
             $client->getTransactions(new ChronosDate('2026-09-01'), new ChronosDate('2026-12-12'), $this->account());
             self::fail('The failure of the bank was hidden.');

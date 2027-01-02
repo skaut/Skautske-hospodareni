@@ -26,7 +26,7 @@ class CachingClientDecorator implements IFioClient
 {
     private const EXPIRATION = '5 minutes';
 
-    /** @var array<string, list<array{since: ChronosDate, until: ChronosDate, transactions: Transaction[]}>> */
+    /** @var array<string, list<array{since: ChronosDate, until: ChronosDate, transactions: Transaction[], isDownloaded: bool}>> */
     private array $lists = [];
 
     /** @var array<string, BankTimeLimit|BankTimeout|BankWrongTokenAccount> */
@@ -42,22 +42,36 @@ class CachingClientDecorator implements IFioClient
         // The number and the token are in the key, so a changed account never gets transactions of the previous one.
         $source = sprintf('%d-%s-%s', $account->getId(), $account->getNumber(), hash('sha256', (string) $account->getToken()));
 
+        $key = sprintf('%s-%s-%s', $source, $since->format('Y-m-d'), $until->format('Y-m-d'));
+
         foreach ($this->lists[$source] ?? [] as $list) {
-            if ($list['since']->lessThanOrEquals($since) && $list['until']->greaterThanOrEquals($until)) {
-                return $this->filterByPeriod($list['transactions'], $since, $until);
+            if (! $list['since']->lessThanOrEquals($since) || ! $list['until']->greaterThanOrEquals($until)) {
+                continue;
             }
+
+            $transactions = $this->filterByPeriod($list['transactions'], $since, $until);
+
+            if ($list['isDownloaded']) {
+                // The next request may come within the 30 seconds and ask only for this period.
+                $this->cache->save($key, $transactions, [Cache::Expire => self::EXPIRATION]);
+            }
+
+            return $transactions;
         }
 
         // Another request would only double the waiting and end with the time limit instead of the real reason.
         if (isset($this->failures[$source])) {
-            throw $this->failures[$source];
+            return $this->cache->load($key) ?? throw $this->failures[$source];
         }
+
+        $isDownloaded = false;
 
         try {
             $transactions = $this->cache->load(
-                sprintf('%s-%s-%s', $source, $since->format('Y-m-d'), $until->format('Y-m-d')),
-                function (?array &$dependencies) use ($since, $until, $account): array {
+                $key,
+                function (?array &$dependencies) use ($since, $until, $account, &$isDownloaded): array {
                     $dependencies[Cache::Expire] = self::EXPIRATION;
+                    $isDownloaded = true;
 
                     return $this->inner->getTransactions($since, $until, $account);
                 },
@@ -68,7 +82,7 @@ class CachingClientDecorator implements IFioClient
             throw $exception;
         }
 
-        $this->lists[$source][] = ['since' => $since, 'until' => $until, 'transactions' => $transactions];
+        $this->lists[$source][] = ['since' => $since, 'until' => $until, 'transactions' => $transactions, 'isDownloaded' => $isDownloaded];
 
         return $transactions;
     }
