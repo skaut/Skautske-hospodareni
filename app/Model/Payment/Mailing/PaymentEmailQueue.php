@@ -54,9 +54,9 @@ final class PaymentEmailQueue
 
     /**
      * Queues the e-mails. Nothing that would surely fail gets into the queue: no e-mail of a group without
-     * a sender, with a sender Google refuses or with the template switched off, and no e-mail of a payment
-     * without a recipient, of a closed payment, or a reminder of a payment that cannot get one now. Payments
-     * of other groups are left out.
+     * a sender, with a sender Google refuses, with the template switched off or with a template that needs
+     * a bank account the group does not have, and no e-mail of a payment without a recipient, of a closed
+     * payment, or a reminder of a payment that cannot get one now. Payments of other groups are left out.
      *
      * @param int[] $paymentIds
      */
@@ -247,6 +247,11 @@ final class PaymentEmailQueue
 
         if (! $group->isEmailEnabled($type)) {
             return 'Skupina nemá zapnutou šablonu tohoto e-mailu. Zapněte ji v úpravě skupiny.';
+        }
+
+        // The form does not save such a group, but it may lose its account later, e.g. when the account is deleted.
+        if ($group->getBankAccountId() === null && $group->getEmailTemplate($type)?->requiresBankAccount() === true) {
+            return 'E-maily nejde odeslat: šablona obsahuje číslo účtu nebo QR kód, ale skupina nemá bankovní účet. Připojte účet v úpravě skupiny, nebo z šablony číslo účtu a QR kód odeberte.';
         }
 
         return null;

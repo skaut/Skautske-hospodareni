@@ -191,6 +191,22 @@ final class PaymentEmailQueueTest extends IntegrationTest
         $this->tester->dontSeeInDatabase('task_queue_item', []);
     }
 
+    /** The group lost its account after the template was saved, every e-mail of the batch would only fail. */
+    public function testTemplateWithAccountOfGroupWithoutItQueuesNothing(): void
+    {
+        $this->createGroup(infoBody: 'Zaplaťte na účet %account%.');
+        $paymentId = $this->createPayment();
+
+        $info = $this->emailQueue->send($this->groupId, EmailType::get(EmailType::PAYMENT_INFO), [$paymentId]);
+
+        self::assertSame(0, $info->queued);
+        self::assertStringContainsString('skupina nemá bankovní účet', (string) $info->blocked);
+        $this->tester->dontSeeInDatabase('task_queue_item', []);
+
+        // The template of the reminder needs no account, so it may go out.
+        self::assertSame(1, $this->emailQueue->send($this->groupId, EmailType::get(EmailType::PAYMENT_REMINDER), [$paymentId])->queued);
+    }
+
     /** A reminder sent by hand and an automatic one are the same e-mail: only one of them may wait or run. */
     public function testReminderByHandAndAutomaticReminderNeverWaitTogether(): void
     {
@@ -429,10 +445,14 @@ final class PaymentEmailQueueTest extends IntegrationTest
         $this->entityManager->clear();
     }
 
-    private function createGroup(?int $reminderDaysAfterDue = null, bool $withSender = true, bool $withConfirmation = false): void
-    {
+    private function createGroup(
+        ?int $reminderDaysAfterDue = null,
+        bool $withSender = true,
+        bool $withConfirmation = false,
+        string $infoBody = 'Zaplaťte prosím %amount%.',
+    ): void {
         $emails = [
-            EmailType::PAYMENT_INFO => new EmailTemplate('Platba %name%', 'Zaplaťte prosím %amount%.'),
+            EmailType::PAYMENT_INFO => new EmailTemplate('Platba %name%', $infoBody),
             EmailType::PAYMENT_REMINDER => new EmailTemplate('Upomínka %name%', 'Připomínáme platbu.'),
         ];
 
