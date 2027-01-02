@@ -69,6 +69,7 @@ search:
                 - App\Model\BugReport\BugReportNotificationService
                 - App\Model\BugReport\BugReportService
                 - App\Model\BugReport\GitHubIssueService
+                - App\Model\BugReport\VikunjaTaskService
                 - App\Model\Invoice\InvoiceAccessChecker
                 - App\Model\Bank\Services\BankAccountPairingRunResult
                 - App\Model\Bank\Services\CiFioTokenValidator
@@ -216,6 +217,9 @@ services:
       )
     - App\Model\BugReport\GitHubIssueService(
           config: %githubIssues%
+      )
+    - App\Model\BugReport\VikunjaTaskService(
+          config: %vikunja%
       )
     - App\Model\BugReport\BugReportService(appRelease: %sentry.releaseHash%)
 

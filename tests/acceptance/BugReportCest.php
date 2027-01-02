@@ -27,33 +27,20 @@ final class BugReportCest extends BaseAcceptanceCest
         $I = $this->I;
         $prefix = 'Acceptance GitHub grid '.uniqid('', true);
 
-        $I->deleteFromDatabase('system_user_role', ['user_id' => self::ACCEPTANCE_ADMIN_USER_ID]);
-        $I->haveInDatabase('system_user_role', [
-            'user_id' => self::ACCEPTANCE_ADMIN_USER_ID,
-            'role' => 'admin',
-            'created_at' => '2026-07-15 09:00:00',
-        ]);
+        $this->haveAdminRole();
 
         for ($index = 0; $index < 25; ++$index) {
-            $I->haveInDatabase('technical_error_report', [
+            $this->haveBugReport([
                 'description' => $prefix.' '.$index,
                 'reported_url' => 'https://h.skauting.cz/test/'.$index,
-                'reporter_user_id' => self::ACCEPTANCE_ADMIN_USER_ID,
-                'reporter_display_name' => 'Acceptance Admin',
-                'reporter_email' => 'acceptance.admin@example.test',
-                'role_id' => 117123,
-                'role_name' => 'Oddíl: vedoucí/admin',
-                'unit_id' => 23209,
-                'unit_name' => '93. oddíl Tuřany',
-                'ip_address' => '127.0.0.1',
-                'user_agent' => 'Acceptance browser',
-                'app_release' => 'acceptance-release',
-                'diagnostics' => '{}',
                 'created_at' => sprintf('2026-07-15 09:%02d:00', $index),
-                'notification_sent_at' => '2026-07-15 09:30:00',
                 'github_issue_number' => $index === 24 ? 987 : null,
                 'github_issue_url' => $index === 24 ? 'https://github.com/skaut/Skautske-hospodareni/issues/987' : null,
                 'github_issue_created_at' => $index === 24 ? '2026-07-15 09:31:00' : null,
+                'vikunja_task_id' => $index === 23 ? 1234 : null,
+                'vikunja_task_identifier' => $index === 23 ? '#56' : null,
+                'vikunja_task_url' => $index === 23 ? 'https://ukoly.example.test/tasks/1234' : null,
+                'vikunja_task_created_at' => $index === 23 ? '2026-07-15 09:31:00' : null,
             ]);
         }
 
@@ -62,6 +49,13 @@ final class BugReportCest extends BaseAcceptanceCest
         $I->see($prefix.' 24', '[data-test="admin-bug-reports-grid"]');
         $I->waitForElementVisible('[data-test="admin-bug-report-github-grid"] i.fi-brands-github', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
         $I->seeElement('[data-test="admin-bug-report-github-grid"][href="https://github.com/skaut/Skautske-hospodareni/issues/987"][target="_blank"]');
+        $I->seeNumberOfElements('[data-test="admin-bug-report-github-grid"]', 1);
+        $I->seeElement('[data-test="admin-bug-report-vikunja-grid"][href="https://ukoly.example.test/tasks/1234"][target="_blank"] i.fi-rr-list-check');
+        $I->seeNumberOfElements('[data-test="admin-bug-report-vikunja-grid"]', 1);
+        Assert::assertTrue($I->executeJS(<<<'JS'
+            return [...document.querySelectorAll('[data-test="admin-bug-reports-grid"] tbody td.col-action')]
+                .every((cell) => new Set([...cell.querySelectorAll('.btn')].map((button) => button.offsetTop)).size === 1);
+            JS), 'akce hlášení jsou v jednom řádku');
 
         $paginatorLayout = $I->executeJS(<<<'JS'
             const footer = document.querySelector('[data-test="admin-bug-reports-grid"] .datagrid .row-grid-bottom');
@@ -102,6 +96,66 @@ final class BugReportCest extends BaseAcceptanceCest
         Assert::assertTrue($paginatorLayout['selectHasUsableWidth']);
         Assert::assertTrue($paginatorLayout['controlsOnRightSide']);
         Assert::assertTrue($paginatorLayout['hasPageLinks']);
+
+        $I->resizeWindow(375, 900);
+        $I->amOnPage('/admin/hlaseni-chyb');
+        $I->waitForElementVisible('[data-test="admin-bug-reports-page"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        Assert::assertTrue(
+            $I->executeJS('return document.documentElement.scrollWidth <= window.innerWidth;'),
+            'na telefonu se do strany posouvá jen tabulka, ne celá stránka',
+        );
+    }
+
+    /**
+     * The test environment has no Vikunja token, so creating a task fails without calling Vikunja.
+     *
+     * @group bug-report
+     */
+    public function adminSeesVikunjaTaskIndependentlyOfGitHubIssue(): void
+    {
+        $I = $this->I;
+        $description = 'Acceptance Vikunja '.uniqid('', true);
+        $gitHubLink = '[data-test="admin-bug-report-github-link"][href="https://github.com/skaut/Skautske-hospodareni/issues/987"]';
+
+        $this->haveAdminRole();
+        $this->haveBugReport([
+            'description' => $description,
+            'github_issue_number' => 987,
+            'github_issue_url' => 'https://github.com/skaut/Skautske-hospodareni/issues/987',
+            'github_issue_created_at' => '2026-07-15 09:31:00',
+        ]);
+        $reportId = $I->grabFromDatabase('technical_error_report', 'id', ['description' => $description]);
+        $detailUrl = '/admin/hlaseni-chyb/'.$reportId;
+
+        $this->openPageAndWaitForElementWithSkautisRetry($I, $detailUrl, '[data-test="admin-bug-report-detail"]');
+        $I->seeElement($gitHubLink);
+        $I->dontSeeElement('[data-test="admin-bug-report-github-create"]');
+        $I->dontSeeElement('[data-test="admin-bug-report-vikunja-link"]');
+
+        $I->clickStable('[data-test="admin-bug-report-vikunja-create"]');
+        $I->waitForText('Úkol ve Vikunji se nepodařilo vytvořit', AcceptanceTester::ELEMENT_LOAD_TIMEOUT, '.flash-message');
+        $I->see('Vikunja integration is not configured.', '[data-test="admin-bug-report-vikunja-error"]');
+        $I->dontSeeElement('[data-test="admin-bug-report-github-error"]');
+        $I->seeElement($gitHubLink);
+        $I->seeElement('[data-test="admin-bug-report-vikunja-create"]');
+
+        $I->updateInDatabase('technical_error_report', [
+            'github_issue_number' => null,
+            'github_issue_url' => null,
+            'github_issue_created_at' => null,
+            'vikunja_task_id' => 1234,
+            'vikunja_task_identifier' => '#56',
+            'vikunja_task_url' => 'https://ukoly.example.test/tasks/1234',
+            'vikunja_task_created_at' => '2026-07-15 09:31:00',
+            'vikunja_sync_error' => null,
+        ], ['id' => $reportId]);
+
+        $this->openPageAndWaitForElementWithSkautisRetry($I, $detailUrl, '[data-test="admin-bug-report-detail"]');
+        $I->see('Vikunja #56', '[data-test="admin-bug-report-vikunja-link"][href="https://ukoly.example.test/tasks/1234"][target="_blank"]');
+        $I->see('#56', '[data-test="admin-bug-report-vikunja-link-context"][href="https://ukoly.example.test/tasks/1234"]');
+        $I->dontSeeElement('[data-test="admin-bug-report-vikunja-create"]');
+        $I->dontSeeElement('[data-test="admin-bug-report-github-link"]');
+        $I->seeElement('[data-test="admin-bug-report-github-create"]');
     }
 
     /** @group bug-report */
@@ -278,5 +332,36 @@ final class BugReportCest extends BaseAcceptanceCest
         $I->amOnPage('/admin/hlaseni-chyb/'.$reportId);
         $I->waitForElementVisible('[data-test="admin-bug-reports-page"]', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
         $I->dontSeeElement('[data-test="admin-bug-report-detail"]');
+    }
+
+    private function haveAdminRole(): void
+    {
+        $this->I->deleteFromDatabase('system_user_role', ['user_id' => self::ACCEPTANCE_ADMIN_USER_ID]);
+        $this->I->haveInDatabase('system_user_role', [
+            'user_id' => self::ACCEPTANCE_ADMIN_USER_ID,
+            'role' => 'admin',
+            'created_at' => '2026-07-15 09:00:00',
+        ]);
+    }
+
+    /** @param array<string, int|string|null> $data */
+    private function haveBugReport(array $data): void
+    {
+        $this->I->haveInDatabase('technical_error_report', $data + [
+            'reported_url' => 'https://h.skauting.cz/test',
+            'reporter_user_id' => self::ACCEPTANCE_ADMIN_USER_ID,
+            'reporter_display_name' => 'Acceptance Admin',
+            'reporter_email' => 'acceptance.admin@example.test',
+            'role_id' => 117123,
+            'role_name' => 'Oddíl: vedoucí/admin',
+            'unit_id' => 23209,
+            'unit_name' => '93. oddíl Tuřany',
+            'ip_address' => '127.0.0.1',
+            'user_agent' => 'Acceptance browser',
+            'app_release' => 'acceptance-release',
+            'diagnostics' => '{}',
+            'created_at' => '2026-07-15 09:00:00',
+            'notification_sent_at' => '2026-07-15 09:30:00',
+        ]);
     }
 }

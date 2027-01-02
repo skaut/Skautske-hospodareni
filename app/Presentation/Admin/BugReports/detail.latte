@@ -49,7 +49,7 @@
                 <a
                     n:if="$report->hasGitHubIssue()"
                     href="{$report->getGitHubIssueUrl()}"
-                    class="btn btn-outline-dark btn-sm"
+                    class="btn btn-outline-secondary btn-sm"
                     target="_blank"
                     rel="noopener noreferrer"
                     data-test="admin-bug-report-github-link"
@@ -61,6 +61,23 @@
                     {form gitHubIssueForm, class => 'd-inline'}
                         {input id, value => $report->getId()}
                         {input send, data-test => 'admin-bug-report-github-create'}
+                    {/form}
+                {/if}
+                <a
+                    n:if="$report->hasVikunjaTask()"
+                    href="{$report->getVikunjaTaskUrl()}"
+                    class="btn btn-outline-secondary btn-sm"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    data-test="admin-bug-report-vikunja-link"
+                >
+                    <i class="fi fi-rr-list-check" aria-hidden="true"></i>
+                    Vikunja {$report->getVikunjaTaskIdentifier()}
+                </a>
+                {if ! $report->hasVikunjaTask()}
+                    {form vikunjaTaskForm, class => 'd-inline'}
+                        {input id, value => $report->getId()}
+                        {input send, data-test => 'admin-bug-report-vikunja-create'}
                     {/form}
                 {/if}
             </div>
@@ -138,6 +155,11 @@
                                         · <a href="{$reply->getGitHubCommentUrl()}" target="_blank" rel="noopener noreferrer">Komentář na GitHubu</a>
                                     {elseif $reply->getGitHubCommentError() !== null}
                                         · GitHub komentář se nepodařilo přidat: {$reply->getGitHubCommentError()}
+                                    {/if}
+                                    {if $reply->getVikunjaCommentUrl() !== null}
+                                        · <a href="{$reply->getVikunjaCommentUrl()}" target="_blank" rel="noopener noreferrer">Komentář ve Vikunji</a>
+                                    {elseif $reply->getVikunjaCommentError() !== null}
+                                        · Komentář do Vikunje se nepodařilo přidat: {$reply->getVikunjaCommentError()}
                                     {/if}
                                 </p>
                                 <p class="text-pre-wrap mb-0">{$reply->getMessage()}</p>
@@ -221,6 +243,21 @@
                                 {/if}
                             {elseif $report->getGitHubSyncError() !== null}
                                 <span data-test="admin-bug-report-github-error">Chyba: {$report->getGitHubSyncError()}</span>
+                            {else}
+                                -
+                            {/if}
+                        </dd>
+                        <dt class="col-sm-4">Úkol ve Vikunji</dt>
+                        <dd class="col-sm-8">
+                            {if $report->hasVikunjaTask()}
+                                <a href="{$report->getVikunjaTaskUrl()}" target="_blank" rel="noopener noreferrer" data-test="admin-bug-report-vikunja-link-context">
+                                    {$report->getVikunjaTaskIdentifier()}
+                                </a>
+                                {if $report->getVikunjaTaskCreatedAt() !== null}
+                                    <span class="text-body-secondary small">({$report->getVikunjaTaskCreatedAt()|date:'j. n. Y H:i:s'})</span>
+                                {/if}
+                            {elseif $report->getVikunjaSyncError() !== null}
+                                <span class="text-break" data-test="admin-bug-report-vikunja-error">Chyba: {$report->getVikunjaSyncError()}</span>
                             {else}
                                 -
                             {/if}

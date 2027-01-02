@@ -1,0 +1,8 @@
+{* Dědí přímo z výchozí šablony gridu: sdílená datagrid.latte vypouští patičku se stránkováním. *}
+{extends $originalTemplate}
+
+{block data}
+    <div class="table-responsive">
+        {include parent}
+    </div>
+{/block}

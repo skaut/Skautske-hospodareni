@@ -13,6 +13,8 @@ use App\Model\BugReport\Entity\TechnicalErrorReport;
 use App\Model\BugReport\GitHubIssueService;
 use App\Model\BugReport\Manager\TechnicalErrorReportManager;
 use App\Model\BugReport\Repository\TechnicalErrorReportRepository;
+use App\Model\BugReport\VikunjaTask;
+use App\Model\BugReport\VikunjaTaskService;
 use Component\Forms\BaseForm;
 use Contributte\Application\Response\PSR7StreamResponse;
 use Contributte\Datagrid\Column\Action\Confirmation\StringConfirmation;
@@ -33,6 +35,7 @@ final class BugReportsPresenter extends \App\Presentation\Admin\AdminBasePresent
         private BugReportNotificationService $notificationService,
         private BugReportScreenshotStorage $screenshotStorage,
         private GitHubIssueService $gitHubIssueService,
+        private VikunjaTaskService $vikunjaTaskService,
         private GridFactory $gridFactory,
     ) {
     }
@@ -157,8 +160,16 @@ final class BugReportsPresenter extends \App\Presentation\Admin\AdminBasePresent
                         $this->flashMessage('Odpověď autorovi hlášení byla odeslána, ale komentář na GitHub se nepodařilo přidat: '.$e->getMessage(), 'warning');
                     }
                 }
+                if ($report->hasVikunjaTask()) {
+                    try {
+                        $reply->markVikunjaCommentCreated($this->vikunjaTaskService->addReplyComment($report, $message));
+                    } catch (Throwable $e) {
+                        $reply->markVikunjaCommentFailed($e->getMessage());
+                        $this->flashMessage('Odpověď autorovi hlášení byla odeslána, ale komentář do Vikunje se nepodařilo přidat: '.$e->getMessage(), 'warning');
+                    }
+                }
                 $this->manager->saveNotificationState($report);
-                if ($reply->getGitHubCommentError() === null) {
+                if ($reply->getGitHubCommentError() === null && $reply->getVikunjaCommentError() === null) {
                     $this->flashMessage('Odpověď autorovi hlášení byla odeslána.', 'success');
                 }
             } catch (Throwable $e) {
@@ -178,7 +189,7 @@ final class BugReportsPresenter extends \App\Presentation\Admin\AdminBasePresent
         $form = new BaseForm();
         $form->addHidden('id');
         $form->addSubmit('send', 'Vytvořit GitHub issue')
-            ->setHtmlAttribute('class', 'btn btn-outline-dark btn-sm');
+            ->setHtmlAttribute('class', 'btn btn-outline-secondary btn-sm');
 
         $form->onSuccess[] = function (Form $form): void {
             $values = $form->getValues(\Nette\Utils\ArrayHash::class);
@@ -208,6 +219,54 @@ final class BugReportsPresenter extends \App\Presentation\Admin\AdminBasePresent
         };
 
         return $form;
+    }
+
+    protected function createComponentVikunjaTaskForm(): BaseForm
+    {
+        $form = new BaseForm();
+        $form->addHidden('id');
+        $form->addSubmit('send', 'Vytvořit úkol ve Vikunji')
+            ->setHtmlAttribute('class', 'btn btn-outline-secondary btn-sm');
+
+        $form->onSuccess[] = function (Form $form): void {
+            $values = $form->getValues(\Nette\Utils\ArrayHash::class);
+            $report = $this->repository->findUnresolved((int) $values->id);
+            if (! $report instanceof TechnicalErrorReport) {
+                $this->flashMessage('Hlášení technické chyby nebylo nalezeno nebo už je vyřízené.', 'warning');
+                $this->redirect('default');
+            }
+
+            if ($report->hasVikunjaTask()) {
+                $this->flashMessage('Úkol ve Vikunji už je u hlášení uložený.', 'info');
+                $this->redirect('detail', ['id' => $report->getId()]);
+            }
+
+            try {
+                $task = $this->vikunjaTaskService->createTask($report);
+                $report->markVikunjaTaskCreated($task->id, $task->identifier, $task->url);
+                $this->manager->saveNotificationState($report);
+                $this->addVikunjaLabels($task);
+            } catch (Throwable $e) {
+                $report->markVikunjaSyncFailed($e->getMessage());
+                $this->manager->saveNotificationState($report);
+                $this->flashMessage('Úkol ve Vikunji se nepodařilo vytvořit: '.$e->getMessage(), 'warning');
+            }
+
+            $this->redirect('detail', ['id' => $report->getId()]);
+        };
+
+        return $form;
+    }
+
+    /** The task exists already, so a failure here must not offer to create it again. */
+    private function addVikunjaLabels(VikunjaTask $task): void
+    {
+        try {
+            $this->vikunjaTaskService->addLabels($task);
+            $this->flashMessage('Úkol ve Vikunji byl vytvořen.', 'success');
+        } catch (Throwable $e) {
+            $this->flashMessage('Úkol ve Vikunji byl vytvořen, ale štítky se nepodařilo přidat: '.$e->getMessage(), 'warning');
+        }
     }
 
     protected function createComponentRejectForm(): BaseForm
@@ -273,7 +332,7 @@ final class BugReportsPresenter extends \App\Presentation\Admin\AdminBasePresent
 
     protected function createComponentGrid(): DataGrid
     {
-        $grid = $this->gridFactory->create();
+        $grid = $this->gridFactory->create(__DIR__.'/grid.latte');
         $grid->setPrimaryKey('id');
         $grid->setDataSource($this->repository->createGridQueryBuilder());
         $grid->setDefaultSort(['createdAt' => DataGrid::SORT_DESC]);
@@ -321,6 +380,18 @@ final class BugReportsPresenter extends \App\Presentation\Admin\AdminBasePresent
                     ->addHtml(Html::el('i')->class('fi fi-brands-github')->setAttribute('aria-hidden', 'true'));
             })
             ->setRenderCondition(static fn (TechnicalErrorReport $report): bool => $report->hasGitHubIssue());
+        $grid->addAction('vikunja', '', 'detail', ['id' => 'id'])
+            ->setRenderer(static function (TechnicalErrorReport $report): Html {
+                return Html::el('a')
+                    ->href((string) $report->getVikunjaTaskUrl())
+                    ->class('btn btn-sm btn-light m-1')
+                    ->title('Otevřít úkol ve Vikunji')
+                    ->target('_blank')
+                    ->rel('noopener noreferrer')
+                    ->data('test', 'admin-bug-report-vikunja-grid')
+                    ->addHtml(Html::el('i')->class('fi fi-rr-list-check')->setAttribute('aria-hidden', 'true'));
+            })
+            ->setRenderCondition(static fn (TechnicalErrorReport $report): bool => $report->hasVikunjaTask());
         $grid->addAction('resolve', '', 'resolve!', ['id' => 'id'])
             ->setIcon('fi fi-rr-check-circle')
             ->setTitle('Potvrdit opravu')

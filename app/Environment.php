@@ -236,6 +236,12 @@ final class Environment
                 'repository' => self::getNullableString('GITHUB_ISSUES_REPOSITORY'),
                 'labels' => self::getList('GITHUB_ISSUES_LABELS'),
             ],
+            'vikunja' => [
+                'url' => self::getNullableString('VIKUNJA_URL'),
+                'token' => self::getNullableString('VIKUNJA_TOKEN'),
+                'projectId' => self::getNullableString('VIKUNJA_PROJECT_ID'),
+                'labelIds' => self::getList('VIKUNJA_LABEL_IDS'),
+            ],
             'skautis' => [
                 'applicationId' => self::requireString('APPLICATION_ID'),
                 'testMode' => self::getBool('SKAUTIS_TEST_MODE', $appEnv !== 'prod'),

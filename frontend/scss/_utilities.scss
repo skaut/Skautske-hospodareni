@@ -18,6 +18,11 @@ table.table a:not(.btn):hover {
   text-align: right;
 }
 
+// Grids with the default template have no .datagrid-row-actions wrapper around the buttons.
+.col-action:not(.datagrid-actions-cell) {
+  white-space: nowrap;
+}
+
 .datagrid-row-actions {
   display: flex;
   flex-wrap: wrap;
