@@ -23,6 +23,8 @@ class PaymentDetailCest extends PaymentAcceptanceCest
     private const FIRST_SYMBOL_INPUT = '.modal.show [data-test="generate-variable-symbols-first"]';
     private const GENERATE_SYMBOLS_SUBMIT = '.modal.show .modal-footer [data-test="generate-variable-symbols-submit"]';
     private const EXPIRED_FORM_MESSAGE = 'Vypršela platnost formuláře, zkuste to ještě jednou.';
+    private const UNNAMED_GROUP = 'jiná platební nebo fakturační skupina v rámci stejného bankovního účtu';
+    private const UNIT_WITHOUT_ACCESS = 1;
 
     /** @group payment */
     public function openPaymentGroupOnCanonicalUrl(): void
@@ -1382,7 +1384,7 @@ JS);
     public function generatingVariableSymbolsAsksForFreeSeriesWhenTheNextOneIsTaken(): void
     {
         $I = $this->I;
-        [$first, $groupId] = $this->haveGroupBlockedByAnotherOne('Selenium Tábor s VS');
+        [$first, $groupId, $blockingGroupId] = $this->haveGroupBlockedByAnotherOne('Selenium Tábor s VS');
 
         $I->wantTo('choose another series of variable symbols when the generated one is taken');
 
@@ -1398,12 +1400,15 @@ JS);
         $I->waitForElementNotVisible('.modal-backdrop', AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
         $I->seeNumRecords(2, 'pa_payment', ['group_id' => $groupId, 'variable_symbol' => null]);
 
-        $I->amGoingTo('choose a series that runs into the taken symbols again');
+        $I->amGoingTo('choose a series that runs into the taken symbols again, now of a group I may not open');
+        $I->updateInDatabase('pa_group_unit', ['unit_id' => self::UNIT_WITHOUT_ACCESS], ['group_id' => $blockingGroupId]);
         $I->clickStable('[data-test="payment-group-generate-variable-symbols"]');
         $I->waitForElementVisible(self::FIRST_SYMBOL_INPUT, AcceptanceTester::ELEMENT_LOAD_TIMEOUT);
+        $I->see('používá: '.self::UNNAMED_GROUP, '[data-test="variable-symbol-collision"]');
         $I->fillFieldStable(self::FIRST_SYMBOL_INPUT, (string) ($first + 2), AcceptanceTester::ELEMENT_LOAD_TIMEOUT, false);
         $I->clickStable(self::GENERATE_SYMBOLS_SUBMIT, waitForOverlays: false);
-        $I->waitForText('První kolizní VS je '.($first + 2), AcceptanceTester::ELEMENT_LOAD_TIMEOUT, '.modal.show [data-test="generate-variable-symbols-error"]');
+        $I->waitForText('První kolizní VS je '.($first + 2).' ('.self::UNNAMED_GROUP.')', AcceptanceTester::ELEMENT_LOAD_TIMEOUT, '.modal.show [data-test="generate-variable-symbols-error"]');
+        $I->dontSee('Selenium Tábor s VS', '.modal.show');
         $I->seeNumRecords(2, 'pa_payment', ['group_id' => $groupId, 'variable_symbol' => null]);
 
         $I->amGoingTo('send the form after its protection expired');
@@ -1519,7 +1524,7 @@ JS);
      * A group with a payment and two payments without a symbol; the two symbols after its payment belong to
      * another group on the same bank account.
      *
-     * @return array{int, int} the symbol of the payment and the group
+     * @return array{int, int, int} the symbol of the payment, the group and the group that blocks it
      */
     private function haveGroupBlockedByAnotherOne(string $blockingGroupName, ?int $groupId = null): array
     {
@@ -1534,7 +1539,7 @@ JS);
         $this->havePayment($blockingGroupId, 'Obsazený VS 1', (string) ($first + 1));
         $this->havePayment($blockingGroupId, 'Obsazený VS 2', (string) ($first + 2));
 
-        return [$first, $groupId];
+        return [$first, $groupId, $blockingGroupId];
     }
 
     /** Breaks the protection token, as when the session ends while the form is open. */

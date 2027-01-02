@@ -98,7 +98,7 @@ class PaymentServiceTest extends IntegrationTest
                 self::fail('The occupied series must be refused.');
             } catch (VariableSymbolSeriesOccupied $exception) {
                 self::assertSame('991045', (string) $exception->collision->collidingSymbol);
-                self::assertSame(['skupina „Tábor“'], $exception->collision->occupiedBy);
+                self::assertSame([$otherGroupId], $exception->collision->groupIds);
                 self::assertSame('991047', (string) $exception->collision->suggestedFirst);
                 self::assertSame(3, $this->service->countPaymentsWithoutVs($groupId));
             }

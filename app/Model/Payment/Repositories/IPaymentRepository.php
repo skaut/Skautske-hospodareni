@@ -70,7 +70,7 @@ interface IPaymentRepository
     /**
      * Variable symbols of payments on the bank account from the given one up, without the cancelled payments.
      *
-     * @return list<array{number: int, isOpen: bool, groupName: string, isGroupOpen: bool}>
+     * @return list<array{number: int, isOpen: bool, groupId: int}>
      */
     public function findUsedVariableSymbols(int $bankAccountId, VariableSymbol $from): array;
 

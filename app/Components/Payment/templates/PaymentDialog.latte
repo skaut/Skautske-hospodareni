@@ -18,7 +18,7 @@
             {var $collision = $form['variableSymbol']->getOption('collision')}
             <div n:foreach="$form->getOwnErrors() as $error" class="alert alert-danger" role="alert" data-test="payment-dialog-form-error">{$error}</div>
             {if $collision !== null}
-                {include 'VariableSymbolCollision.latte', collision => $collision}
+                {include 'VariableSymbolCollision.latte', collision => $collision, variableSymbolMessages => $variableSymbolMessages}
                 <p>
                     {if $collision->suggestedFirst !== null}Předvyplnili jsme nejbližší volný VS, můžete ho přepsat.{/if}
                     Zadejte VS mimo už obsazené, nebo skupině <a href="{plink :Payments:Group:edit $groupId}">změňte bankovní účet</a>.

@@ -128,7 +128,7 @@ final class VariableSymbolCollisionCheckerTest extends IntegrationTest
         self::assertNull($this->checker->findSeriesCollision($otherAccount->getId(), new VariableSymbol('991045'), 3));
     }
 
-    public function testCollisionNamesFirstTakenSymbolItsUsersAndNearestFreeSeries(): void
+    public function testCollisionGivesFirstTakenSymbolItsUsersAndNearestFreeSeries(): void
     {
         $bankAccount = $this->createBankAccount();
         $camp = $this->createGroup($bankAccount, 'Tábor');
@@ -145,11 +145,19 @@ final class VariableSymbolCollisionCheckerTest extends IntegrationTest
 
         self::assertNotNull($collision);
         self::assertSame('991045', (string) $collision->collidingSymbol);
-        self::assertSame(['skupina „Tábor“', 'uzavřená skupina „Výprava“'], $collision->occupiedBy);
+        self::assertSame([$camp->getId(), $closed->getId()], $collision->groupIds);
+        self::assertFalse($collision->usedByInvoice);
         // 991048 and 991049 are free, but four payments do not fit in front of the invoice.
         self::assertNotNull($collision->suggestedFirst);
         self::assertSame('991051', (string) $collision->suggestedFirst);
         self::assertNull($this->checker->findSeriesCollision($bankAccount->getId(), $collision->suggestedFirst, 4));
+
+        $invoiceCollision = $this->checker->findSeriesCollision($bankAccount->getId(), new VariableSymbol('991048'), 4);
+
+        self::assertNotNull($invoiceCollision);
+        self::assertSame('991050', (string) $invoiceCollision->collidingSymbol);
+        self::assertSame([], $invoiceCollision->groupIds);
+        self::assertTrue($invoiceCollision->usedByInvoice);
     }
 
     /** A paid payment does not take its symbol, but a new series must not start inside the series of its group. */

@@ -194,7 +194,7 @@ final class PaymentRepository extends AggregateRepository implements IPaymentRep
     public function findUsedVariableSymbols(int $bankAccountId, VariableSymbol $from): array
     {
         $rows = $this->getEntityManager()->createQueryBuilder()
-            ->select('p.variableSymbol + 0 AS symbolNumber, p.state AS paymentState, g.name AS groupName, g.state AS groupState')
+            ->select('p.variableSymbol + 0 AS symbolNumber, p.state AS paymentState, g.id AS groupId')
             ->from(Payment::class, 'p')
             ->innerJoin(Group::class, 'g', 'WITH', 'g.id = p.groupId')
             ->where('g.bankAccount.id = :bankAccountId')
@@ -211,8 +211,7 @@ final class PaymentRepository extends AggregateRepository implements IPaymentRep
             static fn (array $row): array => [
                 'number' => (int) $row['symbolNumber'],
                 'isOpen' => $row['paymentState']->equalsValue(State::PREPARING),
-                'groupName' => $row['groupName'],
-                'isGroupOpen' => $row['groupState'] === Group::STATE_OPEN,
+                'groupId' => (int) $row['groupId'],
             ],
             $rows,
         ));

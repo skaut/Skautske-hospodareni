@@ -22,9 +22,9 @@ use function array_key_first;
 use function array_keys;
 use function array_unique;
 use function array_values;
+use function in_array;
 use function ksort;
 use function sort;
-use function sprintf;
 
 use const ARRAY_FILTER_USE_KEY;
 
@@ -121,13 +121,14 @@ final class VariableSymbolCollisionChecker
         }
 
         $usedNumbers = [];
+        /** @var array<int, int|null> $takenBy the payment group by the taken symbol, null for an invoice */
         $takenBy = [];
 
         foreach ($this->payments->findUsedVariableSymbols($bankAccountId, $first) as $used) {
             $usedNumbers[$used['number']] = true;
 
             if ($used['isOpen']) {
-                $takenBy[$used['number']] ??= sprintf($used['isGroupOpen'] ? 'skupina „%s“' : 'uzavřená skupina „%s“', $used['groupName']);
+                $takenBy[$used['number']] ??= $used['groupId'];
             }
         }
 
@@ -136,7 +137,7 @@ final class VariableSymbolCollisionChecker
 
             if ($number >= $first->toInt()) {
                 $usedNumbers[$number] = true;
-                $takenBy[$number] ??= 'faktura';
+                $takenBy[$number] ??= null;
             }
         }
 
@@ -151,7 +152,8 @@ final class VariableSymbolCollisionChecker
             $first,
             $count,
             new VariableSymbol((string) array_key_first($takenInSeries)),
-            array_values(array_unique($takenInSeries)),
+            array_values(array_unique(array_filter($takenInSeries, static fn (?int $groupId): bool => $groupId !== null))),
+            in_array(null, $takenInSeries, true),
             $this->findFreeSeries(array_keys($usedNumbers), $first, $count),
         );
     }

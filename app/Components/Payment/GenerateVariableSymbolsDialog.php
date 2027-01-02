@@ -31,8 +31,11 @@ final class GenerateVariableSymbolsDialog extends Dialog
     #[Persistent]
     public bool $sendPaymentInfo = false;
 
-    public function __construct(private int $groupId, private PaymentService $payments)
-    {
+    public function __construct(
+        private int $groupId,
+        private PaymentService $payments,
+        private VariableSymbolMessages $variableSymbolMessages,
+    ) {
     }
 
     public function generate(bool $sendPaymentInfo = false): void
@@ -48,7 +51,7 @@ final class GenerateVariableSymbolsDialog extends Dialog
         } catch (VariableSymbolSeriesOccupied $exception) {
             if (! $this->getPresenter()->isAjax()) {
                 // The dialog opens only in a page already loaded.
-                $this->refuse(VariableSymbolMessages::occupied($exception->collision), 'warning');
+                $this->refuse($this->variableSymbolMessages->occupied($exception->collision), 'warning');
             }
 
             $this->show();
@@ -60,7 +63,10 @@ final class GenerateVariableSymbolsDialog extends Dialog
         parent::beforeRender();
 
         $this->template->setFile(__DIR__.'/templates/GenerateVariableSymbolsDialog.latte');
-        $this->template->setParameters(['groupId' => $this->groupId]);
+        $this->template->setParameters([
+            'groupId' => $this->groupId,
+            'variableSymbolMessages' => $this->variableSymbolMessages,
+        ]);
     }
 
     protected function createComponentForm(): BaseForm
@@ -97,7 +103,7 @@ final class GenerateVariableSymbolsDialog extends Dialog
         try {
             $this->finish($this->payments->generateVs($this->groupId, $control->getValue()));
         } catch (VariableSymbolSeriesOccupied $exception) {
-            $control->addError(VariableSymbolMessages::occupied($exception->collision));
+            $control->addError($this->variableSymbolMessages->occupied($exception->collision));
         } catch (InvalidVariableSymbol) {
             $control->addError(VariableSymbolMessages::SERIES_TOO_LONG);
         }

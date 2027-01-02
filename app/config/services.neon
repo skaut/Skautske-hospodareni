@@ -141,6 +141,7 @@ services:
     - App\Model\Payment\Mailing\AutomaticPaymentReminders
     - App\Model\Payment\BankAccountService
     - App\Components\Payment\PairButtonBankAccountSupport
+    - App\Components\Payment\VariableSymbolMessages
     - App\Components\Payment\BankAccountDetail\BankAccountDetailViewFactory
     - App\Components\Payment\BankAccountDetail\BankAccountManualPairingService
 

@@ -38,8 +38,13 @@ final class PaymentDialog extends Dialog
     #[Persistent]
     public int $paymentId = -1;
 
-    public function __construct(private int $groupId, private CommandBus $commandBus, private QueryBus $queryBus, private PaymentService $paymentService)
-    {
+    public function __construct(
+        private int $groupId,
+        private CommandBus $commandBus,
+        private QueryBus $queryBus,
+        private PaymentService $paymentService,
+        private VariableSymbolMessages $variableSymbolMessages,
+    ) {
     }
 
     public function handleOpen(int $paymentId = -1): void
@@ -59,6 +64,7 @@ final class PaymentDialog extends Dialog
             'payment' => $this->payment(),
             'editing' => $this->isEditing(),
             'groupId' => $this->groupId,
+            'variableSymbolMessages' => $this->variableSymbolMessages,
         ]);
     }
 
@@ -142,7 +148,7 @@ final class PaymentDialog extends Dialog
                 1,
             );
             $this->variableSymbolControl($form)->addError(
-                $collision === null ? $exception->getMessage() : VariableSymbolMessages::occupied($collision),
+                $collision === null ? $exception->getMessage() : $this->variableSymbolMessages->occupied($collision),
             );
 
             return;

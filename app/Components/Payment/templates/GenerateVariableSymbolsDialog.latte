@@ -9,7 +9,7 @@
 
         <div n:foreach="$form->getOwnErrors() as $error" class="alert alert-danger" role="alert" data-test="generate-variable-symbols-form-error">{$error}</div>
         {if $collision !== null}
-            {include 'VariableSymbolCollision.latte', collision => $collision}
+            {include 'VariableSymbolCollision.latte', collision => $collision, variableSymbolMessages => $variableSymbolMessages}
             <p>
                 Platby bez VS: <strong>{$collision->count}</strong>. Upravte VS tak, aby celá řada ležela mimo už obsazené VS,
                 nebo skupině <a href="{plink :Payments:Group:edit $groupId}">změňte bankovní účet</a>.

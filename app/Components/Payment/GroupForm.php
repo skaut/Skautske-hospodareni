@@ -69,6 +69,7 @@ final class GroupForm extends BaseControl
         private ?int $cloneSourceGroupId,
         private PaymentService $model,
         private QueryBus $queryBus,
+        private VariableSymbolMessages $variableSymbolMessages,
     ) {
     }
 
@@ -311,7 +312,7 @@ final class GroupForm extends BaseControl
             return false;
         }
 
-        $this->addFieldError($form, 'nextVs', VariableSymbolMessages::occupied($collision));
+        $this->addFieldError($form, 'nextVs', $this->variableSymbolMessages->occupied($collision));
 
         return true;
     }
